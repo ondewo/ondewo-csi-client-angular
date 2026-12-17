@@ -25559,7 +25559,9 @@ export declare enum HeardTextPrecision {
   HEARD_TEXT_PRECISION_NONE_HEARD = 1,
   HEARD_TEXT_PRECISION_FULL = 2,
   HEARD_TEXT_PRECISION_ESTIMATED_SERVER = 3,
-  HEARD_TEXT_PRECISION_PROPORTIONAL = 4
+  HEARD_TEXT_PRECISION_PROPORTIONAL = 4,
+  HEARD_TEXT_PRECISION_SENTENCE_ALIGNED = 5,
+  HEARD_TEXT_PRECISION_WORD_TIMED = 6
 }
 export declare enum TurnControlAckStatus {
   TURN_CONTROL_ACK_STATUS_UNSPECIFIED = 0,
@@ -25606,6 +25608,11 @@ export declare enum AudioEncoding {
   AUDIO_ENCODING_AMR_WB = 5,
   AUDIO_ENCODING_OGG_OPUS = 6,
   AUDIO_ENCODING_SPEEX_WITH_HEADER_BYTE = 7
+}
+export declare enum SessionStepInterruptionPhase {
+  SESSION_STEP_INTERRUPTION_PHASE_UNSPECIFIED = 0,
+  SESSION_STEP_INTERRUPTION_PHASE_GENERATING = 1,
+  SESSION_STEP_INTERRUPTION_PHASE_FINISHED = 2
 }
 export declare enum ComparisonOperator {
   EQUAL = 0,
@@ -31406,6 +31413,7 @@ export declare class SessionStep implements GrpcMessage {
   private _modifiedBy;
   private _audioFileResources?;
   private _llmTelemetryReport?;
+  private _interruption?;
   /**
    * Message constructor. Initializes the properties and applies default Protobuf values if necessary
    * @param _value initial values object or instance of SessionStep to deeply clone from
@@ -31433,6 +31441,8 @@ export declare class SessionStep implements GrpcMessage {
   set audioFileResources(value: AudioFileResource[] | undefined);
   get llmTelemetryReport(): LlmTelemetryReport | undefined;
   set llmTelemetryReport(value: LlmTelemetryReport | undefined);
+  get interruption(): SessionStepInterruption | undefined;
+  set interruption(value: SessionStepInterruption | undefined);
   /**
    * Serialize message to binary data
    * @param instance message instance
@@ -31469,6 +31479,7 @@ export declare namespace SessionStep {
     modifiedBy: string;
     audioFileResources?: AudioFileResource.AsObject[];
     llmTelemetryReport?: LlmTelemetryReport.AsObject;
+    interruption?: SessionStepInterruption.AsObject;
   }
   /**
    * Protobuf JSON representation for SessionStep
@@ -31485,6 +31496,131 @@ export declare namespace SessionStep {
     modifiedBy: string;
     audioFileResources: AudioFileResource.AsProtobufJSON[] | null;
     llmTelemetryReport: LlmTelemetryReport.AsProtobufJSON | null;
+    interruption: SessionStepInterruption.AsProtobufJSON | null;
+  }
+}
+/**
+ * Message implementation for ondewo.nlu.SessionStepInterruption
+ */
+export declare class SessionStepInterruption implements GrpcMessage {
+  static id: string;
+  /**
+   * Deserialize binary data to message
+   * @param instance message instance
+   */
+  static deserializeBinary(bytes: ByteSource): SessionStepInterruption;
+  /**
+   * Check all the properties and set default protobuf values if necessary
+   * @param _instance message instance
+   */
+  static refineValues(_instance: SessionStepInterruption): void;
+  /**
+   * Deserializes / reads binary message into message instance using provided binary reader
+   * @param _instance message instance
+   * @param _reader binary reader instance
+   */
+  static deserializeBinaryFromReader(_instance: SessionStepInterruption, _reader: BinaryReader): void;
+  /**
+   * Serializes a message to binary format using provided binary reader
+   * @param _instance message instance
+   * @param _writer binary writer instance
+   */
+  static serializeBinaryToWriter(_instance: SessionStepInterruption, _writer: BinaryWriter): void;
+  private _interrupted;
+  private _cancelled;
+  private _phase;
+  private _turnInterruptionReason;
+  private _heardReportRevision;
+  private _heardTextPrecision;
+  private _heardCharCount;
+  private _totalCharCount;
+  private _generatedText;
+  private _toolsInFlight;
+  private _skippedSipTriggerCount;
+  private _callerOverlapDurationInS;
+  /**
+   * Message constructor. Initializes the properties and applies default Protobuf values if necessary
+   * @param _value initial values object or instance of SessionStepInterruption to deeply clone from
+   */
+  constructor(_value?: RecursivePartial<SessionStepInterruption.AsObject>);
+  get interrupted(): boolean;
+  set interrupted(value: boolean);
+  get cancelled(): boolean;
+  set cancelled(value: boolean);
+  get phase(): SessionStepInterruptionPhase;
+  set phase(value: SessionStepInterruptionPhase);
+  get turnInterruptionReason(): TurnInterruptionReason;
+  set turnInterruptionReason(value: TurnInterruptionReason);
+  get heardReportRevision(): number;
+  set heardReportRevision(value: number);
+  get heardTextPrecision(): HeardTextPrecision;
+  set heardTextPrecision(value: HeardTextPrecision);
+  get heardCharCount(): number;
+  set heardCharCount(value: number);
+  get totalCharCount(): number;
+  set totalCharCount(value: number);
+  get generatedText(): string;
+  set generatedText(value: string);
+  get toolsInFlight(): string[];
+  set toolsInFlight(value: string[]);
+  get skippedSipTriggerCount(): number;
+  set skippedSipTriggerCount(value: number);
+  get callerOverlapDurationInS(): number;
+  set callerOverlapDurationInS(value: number);
+  /**
+   * Serialize message to binary data
+   * @param instance message instance
+   */
+  serializeBinary(): any;
+  /**
+   * Cast message to standard JavaScript object (all non-primitive values are deeply cloned)
+   */
+  toObject(): SessionStepInterruption.AsObject;
+  /**
+   * Convenience method to support JSON.stringify(message), replicates the structure of toObject()
+   */
+  toJSON(): SessionStepInterruption.AsObject;
+  /**
+   * Cast message to JSON using protobuf JSON notation: https://developers.google.com/protocol-buffers/docs/proto3#json
+   * Attention: output differs from toObject() e.g. enums are represented as names and not as numbers, Timestamp is an ISO Date string format etc.
+   * If the message itself or some of descendant messages is google.protobuf.Any, you MUST provide a message pool as options. If not, the messagePool is not required
+   */
+  toProtobufJSON(options?: ToProtobufJSONOptions): SessionStepInterruption.AsProtobufJSON;
+}
+export declare namespace SessionStepInterruption {
+  /**
+   * Standard JavaScript object representation for SessionStepInterruption
+   */
+  interface AsObject {
+    interrupted: boolean;
+    cancelled: boolean;
+    phase: SessionStepInterruptionPhase;
+    turnInterruptionReason: TurnInterruptionReason;
+    heardReportRevision: number;
+    heardTextPrecision: HeardTextPrecision;
+    heardCharCount: number;
+    totalCharCount: number;
+    generatedText: string;
+    toolsInFlight: string[];
+    skippedSipTriggerCount: number;
+    callerOverlapDurationInS: number;
+  }
+  /**
+   * Protobuf JSON representation for SessionStepInterruption
+   */
+  interface AsProtobufJSON {
+    interrupted: boolean;
+    cancelled: boolean;
+    phase: string;
+    turnInterruptionReason: string;
+    heardReportRevision: number;
+    heardTextPrecision: string;
+    heardCharCount: number;
+    totalCharCount: number;
+    generatedText: string;
+    toolsInFlight: string[];
+    skippedSipTriggerCount: number;
+    callerOverlapDurationInS: number;
   }
 }
 /**
@@ -40092,6 +40228,9 @@ export declare class StreamingSynthesizeResponse implements GrpcMessage {
   private _config?;
   private _normalizedText;
   private _sampleRate;
+  private _textStartChar;
+  private _textEndChar;
+  private _wordTimings?;
   /**
    * Message constructor. Initializes the properties and applies default Protobuf values if necessary
    * @param _value initial values object or instance of StreamingSynthesizeResponse to deeply clone from
@@ -40113,6 +40252,12 @@ export declare class StreamingSynthesizeResponse implements GrpcMessage {
   set normalizedText(value: string);
   get sampleRate(): number;
   set sampleRate(value: number);
+  get textStartChar(): number;
+  set textStartChar(value: number);
+  get textEndChar(): number;
+  set textEndChar(value: number);
+  get wordTimings(): WordTiming[] | undefined;
+  set wordTimings(value: WordTiming[] | undefined);
   /**
    * Serialize message to binary data
    * @param instance message instance
@@ -40146,6 +40291,9 @@ export declare namespace StreamingSynthesizeResponse {
     config?: RequestConfig.AsObject;
     normalizedText: string;
     sampleRate: number;
+    textStartChar: number;
+    textEndChar: number;
+    wordTimings?: WordTiming.AsObject[];
   }
   /**
    * Protobuf JSON representation for StreamingSynthesizeResponse
@@ -40159,6 +40307,98 @@ export declare namespace StreamingSynthesizeResponse {
     config: RequestConfig.AsProtobufJSON | null;
     normalizedText: string;
     sampleRate: number;
+    textStartChar: number;
+    textEndChar: number;
+    wordTimings: WordTiming.AsProtobufJSON[] | null;
+  }
+}
+/**
+ * Message implementation for ondewo.t2s.WordTiming
+ */
+export declare class WordTiming implements GrpcMessage {
+  static id: string;
+  /**
+   * Deserialize binary data to message
+   * @param instance message instance
+   */
+  static deserializeBinary(bytes: ByteSource): WordTiming;
+  /**
+   * Check all the properties and set default protobuf values if necessary
+   * @param _instance message instance
+   */
+  static refineValues(_instance: WordTiming): void;
+  /**
+   * Deserializes / reads binary message into message instance using provided binary reader
+   * @param _instance message instance
+   * @param _reader binary reader instance
+   */
+  static deserializeBinaryFromReader(_instance: WordTiming, _reader: BinaryReader): void;
+  /**
+   * Serializes a message to binary format using provided binary reader
+   * @param _instance message instance
+   * @param _writer binary writer instance
+   */
+  static serializeBinaryToWriter(_instance: WordTiming, _writer: BinaryWriter): void;
+  private _word;
+  private _startTimeInS;
+  private _endTimeInS;
+  private _textStartChar;
+  private _textEndChar;
+  /**
+   * Message constructor. Initializes the properties and applies default Protobuf values if necessary
+   * @param _value initial values object or instance of WordTiming to deeply clone from
+   */
+  constructor(_value?: RecursivePartial<WordTiming.AsObject>);
+  get word(): string;
+  set word(value: string);
+  get startTimeInS(): number;
+  set startTimeInS(value: number);
+  get endTimeInS(): number;
+  set endTimeInS(value: number);
+  get textStartChar(): number;
+  set textStartChar(value: number);
+  get textEndChar(): number;
+  set textEndChar(value: number);
+  /**
+   * Serialize message to binary data
+   * @param instance message instance
+   */
+  serializeBinary(): any;
+  /**
+   * Cast message to standard JavaScript object (all non-primitive values are deeply cloned)
+   */
+  toObject(): WordTiming.AsObject;
+  /**
+   * Convenience method to support JSON.stringify(message), replicates the structure of toObject()
+   */
+  toJSON(): WordTiming.AsObject;
+  /**
+   * Cast message to JSON using protobuf JSON notation: https://developers.google.com/protocol-buffers/docs/proto3#json
+   * Attention: output differs from toObject() e.g. enums are represented as names and not as numbers, Timestamp is an ISO Date string format etc.
+   * If the message itself or some of descendant messages is google.protobuf.Any, you MUST provide a message pool as options. If not, the messagePool is not required
+   */
+  toProtobufJSON(options?: ToProtobufJSONOptions): WordTiming.AsProtobufJSON;
+}
+export declare namespace WordTiming {
+  /**
+   * Standard JavaScript object representation for WordTiming
+   */
+  interface AsObject {
+    word: string;
+    startTimeInS: number;
+    endTimeInS: number;
+    textStartChar: number;
+    textEndChar: number;
+  }
+  /**
+   * Protobuf JSON representation for WordTiming
+   */
+  interface AsProtobufJSON {
+    word: string;
+    startTimeInS: number;
+    endTimeInS: number;
+    textStartChar: number;
+    textEndChar: number;
   }
 }
 /**
@@ -44312,11 +44552,13 @@ export declare class TranscribeRequestConfig implements GrpcMessage {
   private _postProcessing?;
   private _utteranceDetection?;
   private _pyannote?;
+  private _silero?;
   private _returnOptions?;
   private _language;
   private _task;
   private _s2tServiceConfig?;
   private _s2tCloudProviderConfig?;
+  private _acousticModelLookahead;
   private _oneofLanguageModelName;
   private _oneofPostProcessing;
   private _oneofUtteranceDetection;
@@ -44339,6 +44581,8 @@ export declare class TranscribeRequestConfig implements GrpcMessage {
   set utteranceDetection(value: UtteranceDetectionOptions | undefined);
   get pyannote(): Pyannote | undefined;
   set pyannote(value: Pyannote | undefined);
+  get silero(): Silero | undefined;
+  set silero(value: Silero | undefined);
   get returnOptions(): TranscriptionReturnOptions | undefined;
   set returnOptions(value: TranscriptionReturnOptions | undefined);
   get language(): string;
@@ -44349,6 +44593,8 @@ export declare class TranscribeRequestConfig implements GrpcMessage {
   set s2tServiceConfig(value: googleProtobuf000.Struct | undefined);
   get s2tCloudProviderConfig(): S2tCloudProviderConfig | undefined;
   set s2tCloudProviderConfig(value: S2tCloudProviderConfig | undefined);
+  get acousticModelLookahead(): string;
+  set acousticModelLookahead(value: string);
   get oneofLanguageModelName(): TranscribeRequestConfig.OneofLanguageModelNameCase;
   get oneofPostProcessing(): TranscribeRequestConfig.OneofPostProcessingCase;
   get oneofUtteranceDetection(): TranscribeRequestConfig.OneofUtteranceDetectionCase;
@@ -44385,11 +44631,13 @@ export declare namespace TranscribeRequestConfig {
     postProcessing?: PostProcessingOptions.AsObject;
     utteranceDetection?: UtteranceDetectionOptions.AsObject;
     pyannote?: Pyannote.AsObject;
+    silero?: Silero.AsObject;
     returnOptions?: TranscriptionReturnOptions.AsObject;
     language: string;
     task: string;
     s2tServiceConfig?: googleProtobuf000.Struct.AsObject;
     s2tCloudProviderConfig?: S2tCloudProviderConfig.AsObject;
+    acousticModelLookahead: string;
   }
   /**
    * Protobuf JSON representation for TranscribeRequestConfig
@@ -44401,11 +44649,13 @@ export declare namespace TranscribeRequestConfig {
     postProcessing: PostProcessingOptions.AsProtobufJSON | null;
     utteranceDetection: UtteranceDetectionOptions.AsProtobufJSON | null;
     pyannote: Pyannote.AsProtobufJSON | null;
+    silero: Silero.AsProtobufJSON | null;
     returnOptions: TranscriptionReturnOptions.AsProtobufJSON | null;
     language: string;
     task: string;
     s2tServiceConfig: googleProtobuf000.Struct.AsProtobufJSON | null;
     s2tCloudProviderConfig: S2tCloudProviderConfig.AsProtobufJSON | null;
+    acousticModelLookahead: string;
   }
   enum OneofLanguageModelNameCase {
     none = 0,
@@ -44421,7 +44671,8 @@ export declare namespace TranscribeRequestConfig {
   }
   enum VoiceActivityDetectionCase {
     none = 0,
-    pyannote = 1
+    pyannote = 1,
+    silero = 2
   }
   enum OneofReturnOptionsCase {
     none = 0,
@@ -44884,6 +45135,8 @@ export declare class TranscriptionReturnOptions implements GrpcMessage {
   private _returnAlternativeWordsNr;
   private _returnWordTiming;
   private _returnEndOfSpeechCandidate;
+  private _returnTurnDecisions;
+  private _returnProcessingMetrics;
   /**
    * Message constructor. Initializes the properties and applies default Protobuf values if necessary
    * @param _value initial values object or instance of TranscriptionReturnOptions to deeply clone from
@@ -44907,6 +45160,10 @@ export declare class TranscriptionReturnOptions implements GrpcMessage {
   set returnWordTiming(value: boolean);
   get returnEndOfSpeechCandidate(): boolean;
   set returnEndOfSpeechCandidate(value: boolean);
+  get returnTurnDecisions(): boolean;
+  set returnTurnDecisions(value: boolean);
+  get returnProcessingMetrics(): boolean;
+  set returnProcessingMetrics(value: boolean);
   /**
    * Serialize message to binary data
    * @param instance message instance
@@ -44941,6 +45198,8 @@ export declare namespace TranscriptionReturnOptions {
     returnAlternativeWordsNr: number;
     returnWordTiming: boolean;
     returnEndOfSpeechCandidate: boolean;
+    returnTurnDecisions: boolean;
+    returnProcessingMetrics: boolean;
   }
   /**
    * Protobuf JSON representation for TranscriptionReturnOptions
@@ -44955,6 +45214,8 @@ export declare namespace TranscriptionReturnOptions {
     returnAlternativeWordsNr: number;
     returnWordTiming: boolean;
     returnEndOfSpeechCandidate: boolean;
+    returnTurnDecisions: boolean;
+    returnProcessingMetrics: boolean;
   }
 }
 /**
@@ -45173,6 +45434,7 @@ export declare class Transcription implements GrpcMessage {
   private _confidenceScore;
   private _words?;
   private _alternatives?;
+  private _detectedLanguage;
   /**
    * Message constructor. Initializes the properties and applies default Protobuf values if necessary
    * @param _value initial values object or instance of Transcription to deeply clone from
@@ -45186,6 +45448,8 @@ export declare class Transcription implements GrpcMessage {
   set words(value: WordDetail[] | undefined);
   get alternatives(): TranscriptionAlternative[] | undefined;
   set alternatives(value: TranscriptionAlternative[] | undefined);
+  get detectedLanguage(): string;
+  set detectedLanguage(value: string);
   /**
    * Serialize message to binary data
    * @param instance message instance
@@ -45215,6 +45479,7 @@ export declare namespace Transcription {
     confidenceScore: number;
     words?: WordDetail.AsObject[];
     alternatives?: TranscriptionAlternative.AsObject[];
+    detectedLanguage: string;
   }
   /**
    * Protobuf JSON representation for Transcription
@@ -45224,6 +45489,7 @@ export declare namespace Transcription {
     confidenceScore: number;
     words: WordDetail.AsProtobufJSON[] | null;
     alternatives: TranscriptionAlternative.AsProtobufJSON[] | null;
+    detectedLanguage: string;
   }
 }
 /**
@@ -45587,6 +45853,8 @@ export declare class TranscribeStreamResponse implements GrpcMessage {
   private _utteranceStart;
   private _audioUuid;
   private _endOfSpeechCandidate;
+  private _turnDecision?;
+  private _processingMetrics?;
   private _config?;
   private _oneofConfig;
   /**
@@ -45610,6 +45878,10 @@ export declare class TranscribeStreamResponse implements GrpcMessage {
   set audioUuid(value: string);
   get endOfSpeechCandidate(): boolean;
   set endOfSpeechCandidate(value: boolean);
+  get turnDecision(): TurnDecision | undefined;
+  set turnDecision(value: TurnDecision | undefined);
+  get processingMetrics(): ProcessingMetrics | undefined;
+  set processingMetrics(value: ProcessingMetrics | undefined);
   get config(): TranscribeRequestConfig | undefined;
   set config(value: TranscribeRequestConfig | undefined);
   get oneofConfig(): TranscribeStreamResponse.OneofConfigCase;
@@ -45646,6 +45918,8 @@ export declare namespace TranscribeStreamResponse {
     utteranceStart: boolean;
     audioUuid: string;
     endOfSpeechCandidate: boolean;
+    turnDecision?: TurnDecision.AsObject;
+    processingMetrics?: ProcessingMetrics.AsObject;
     config?: TranscribeRequestConfig.AsObject;
   }
   /**
@@ -45660,11 +45934,124 @@ export declare namespace TranscribeStreamResponse {
     utteranceStart: boolean;
     audioUuid: string;
     endOfSpeechCandidate: boolean;
+    turnDecision: TurnDecision.AsProtobufJSON | null;
+    processingMetrics: ProcessingMetrics.AsProtobufJSON | null;
     config: TranscribeRequestConfig.AsProtobufJSON | null;
   }
   enum OneofConfigCase {
     none = 0,
     config = 1
+  }
+}
+/**
+ * Message implementation for ondewo.s2t.TurnDecision
+ */
+export declare class TurnDecision implements GrpcMessage {
+  static id: string;
+  /**
+   * Deserialize binary data to message
+   * @param instance message instance
+   */
+  static deserializeBinary(bytes: ByteSource): TurnDecision;
+  /**
+   * Check all the properties and set default protobuf values if necessary
+   * @param _instance message instance
+   */
+  static refineValues(_instance: TurnDecision): void;
+  /**
+   * Deserializes / reads binary message into message instance using provided binary reader
+   * @param _instance message instance
+   * @param _reader binary reader instance
+   */
+  static deserializeBinaryFromReader(_instance: TurnDecision, _reader: BinaryReader): void;
+  /**
+   * Serializes a message to binary format using provided binary reader
+   * @param _instance message instance
+   * @param _writer binary writer instance
+   */
+  static serializeBinaryToWriter(_instance: TurnDecision, _writer: BinaryWriter): void;
+  private _outcome;
+  private _turnDetector;
+  private _endOfTurnProbability;
+  private _endOfTurnProbabilityThreshold;
+  private _silenceSeconds;
+  /**
+   * Message constructor. Initializes the properties and applies default Protobuf values if necessary
+   * @param _value initial values object or instance of TurnDecision to deeply clone from
+   */
+  constructor(_value?: RecursivePartial<TurnDecision.AsObject>);
+  get outcome(): TurnDecision.Outcome;
+  set outcome(value: TurnDecision.Outcome);
+  get turnDetector(): TurnDecision.TurnDetector;
+  set turnDetector(value: TurnDecision.TurnDetector);
+  get endOfTurnProbability(): number;
+  set endOfTurnProbability(value: number);
+  get endOfTurnProbabilityThreshold(): number;
+  set endOfTurnProbabilityThreshold(value: number);
+  get silenceSeconds(): number;
+  set silenceSeconds(value: number);
+  /**
+   * Serialize message to binary data
+   * @param instance message instance
+   */
+  serializeBinary(): any;
+  /**
+   * Cast message to standard JavaScript object (all non-primitive values are deeply cloned)
+   */
+  toObject(): TurnDecision.AsObject;
+  /**
+   * Convenience method to support JSON.stringify(message), replicates the structure of toObject()
+   */
+  toJSON(): TurnDecision.AsObject;
+  /**
+   * Cast message to JSON using protobuf JSON notation: https://developers.google.com/protocol-buffers/docs/proto3#json
+   * Attention: output differs from toObject() e.g. enums are represented as names and not as numbers, Timestamp is an ISO Date string format etc.
+   * If the message itself or some of descendant messages is google.protobuf.Any, you MUST provide a message pool as options. If not, the messagePool is not required
+   */
+  toProtobufJSON(options?: ToProtobufJSONOptions): TurnDecision.AsProtobufJSON;
+}
+export declare namespace TurnDecision {
+  /**
+   * Standard JavaScript object representation for TurnDecision
+   */
+  interface AsObject {
+    outcome: TurnDecision.Outcome;
+    turnDetector: TurnDecision.TurnDetector;
+    endOfTurnProbability: number;
+    endOfTurnProbabilityThreshold: number;
+    silenceSeconds: number;
+  }
+  /**
+   * Protobuf JSON representation for TurnDecision
+   */
+  interface AsProtobufJSON {
+    outcome: string;
+    turnDetector: string;
+    endOfTurnProbability: number;
+    endOfTurnProbabilityThreshold: number;
+    silenceSeconds: number;
+  }
+  enum Outcome {
+    OUTCOME_UNSPECIFIED = 0,
+    OUTCOME_NOT_FINISHED = 1,
+    OUTCOME_NO_VERDICT = 2,
+    OUTCOME_DICTATION_GUARD = 3,
+    OUTCOME_HOLD_UNCERTAIN = 4,
+    OUTCOME_HOLD_MIN_DELAY = 5,
+    OUTCOME_FINISHED = 6,
+    OUTCOME_HOLD_ELAPSED = 7,
+    OUTCOME_SILENCE_LIMIT = 8,
+    OUTCOME_END_OF_SPEECH = 9,
+    OUTCOME_MAX_UTTERANCE_DURATION = 10,
+    OUTCOME_END_OF_STREAM = 11
+  }
+  enum TurnDetector {
+    TURN_DETECTOR_UNSPECIFIED = 0,
+    TURN_DETECTOR_CHAT_LLM = 1,
+    TURN_DETECTOR_END_OF_UTTERANCE_LLM = 2,
+    TURN_DETECTOR_ONDEWO_DE = 3,
+    TURN_DETECTOR_ONDEWO_DE_FUSION = 4,
+    TURN_DETECTOR_PIPECAT_SMART_TURN = 5
   }
 }
 /**
@@ -45771,6 +46158,7 @@ export declare class TranscribeFileResponse implements GrpcMessage {
   private _transcriptions?;
   private _time;
   private _audioUuid;
+  private _processingMetrics?;
   /**
    * Message constructor. Initializes the properties and applies default Protobuf values if necessary
    * @param _value initial values object or instance of TranscribeFileResponse to deeply clone from
@@ -45782,6 +46170,8 @@ export declare class TranscribeFileResponse implements GrpcMessage {
   set time(value: number);
   get audioUuid(): string;
   set audioUuid(value: string);
+  get processingMetrics(): ProcessingMetrics | undefined;
+  set processingMetrics(value: ProcessingMetrics | undefined);
   /**
    * Serialize message to binary data
    * @param instance message instance
@@ -45810,6 +46200,7 @@ export declare namespace TranscribeFileResponse {
     transcriptions?: Transcription.AsObject[];
     time: number;
     audioUuid: string;
+    processingMetrics?: ProcessingMetrics.AsObject;
   }
   /**
    * Protobuf JSON representation for TranscribeFileResponse
@@ -45818,6 +46209,282 @@ export declare namespace TranscribeFileResponse {
     transcriptions: Transcription.AsProtobufJSON[] | null;
     time: number;
     audioUuid: string;
+    processingMetrics: ProcessingMetrics.AsProtobufJSON | null;
+  }
+}
+/**
+ * Message implementation for ondewo.s2t.ProcessingMetrics
+ */
+export declare class ProcessingMetrics implements GrpcMessage {
+  static id: string;
+  /**
+   * Deserialize binary data to message
+   * @param instance message instance
+   */
+  static deserializeBinary(bytes: ByteSource): ProcessingMetrics;
+  /**
+   * Check all the properties and set default protobuf values if necessary
+   * @param _instance message instance
+   */
+  static refineValues(_instance: ProcessingMetrics): void;
+  /**
+   * Deserializes / reads binary message into message instance using provided binary reader
+   * @param _instance message instance
+   * @param _reader binary reader instance
+   */
+  static deserializeBinaryFromReader(_instance: ProcessingMetrics, _reader: BinaryReader): void;
+  /**
+   * Serializes a message to binary format using provided binary reader
+   * @param _instance message instance
+   * @param _writer binary writer instance
+   */
+  static serializeBinaryToWriter(_instance: ProcessingMetrics, _writer: BinaryWriter): void;
+  private _steps?;
+  private _droppedSteps;
+  private _audioReceivedSeconds;
+  private _elapsedSeconds;
+  /**
+   * Message constructor. Initializes the properties and applies default Protobuf values if necessary
+   * @param _value initial values object or instance of ProcessingMetrics to deeply clone from
+   */
+  constructor(_value?: RecursivePartial<ProcessingMetrics.AsObject>);
+  get steps(): ProcessingStep[] | undefined;
+  set steps(value: ProcessingStep[] | undefined);
+  get droppedSteps(): number;
+  set droppedSteps(value: number);
+  get audioReceivedSeconds(): number;
+  set audioReceivedSeconds(value: number);
+  get elapsedSeconds(): number;
+  set elapsedSeconds(value: number);
+  /**
+   * Serialize message to binary data
+   * @param instance message instance
+   */
+  serializeBinary(): any;
+  /**
+   * Cast message to standard JavaScript object (all non-primitive values are deeply cloned)
+   */
+  toObject(): ProcessingMetrics.AsObject;
+  /**
+   * Convenience method to support JSON.stringify(message), replicates the structure of toObject()
+   */
+  toJSON(): ProcessingMetrics.AsObject;
+  /**
+   * Cast message to JSON using protobuf JSON notation: https://developers.google.com/protocol-buffers/docs/proto3#json
+   * Attention: output differs from toObject() e.g. enums are represented as names and not as numbers, Timestamp is an ISO Date string format etc.
+   * If the message itself or some of descendant messages is google.protobuf.Any, you MUST provide a message pool as options. If not, the messagePool is not required
+   */
+  toProtobufJSON(options?: ToProtobufJSONOptions): ProcessingMetrics.AsProtobufJSON;
+}
+export declare namespace ProcessingMetrics {
+  /**
+   * Standard JavaScript object representation for ProcessingMetrics
+   */
+  interface AsObject {
+    steps?: ProcessingStep.AsObject[];
+    droppedSteps: number;
+    audioReceivedSeconds: number;
+    elapsedSeconds: number;
+  }
+  /**
+   * Protobuf JSON representation for ProcessingMetrics
+   */
+  interface AsProtobufJSON {
+    steps: ProcessingStep.AsProtobufJSON[] | null;
+    droppedSteps: number;
+    audioReceivedSeconds: number;
+    elapsedSeconds: number;
+  }
+}
+/**
+ * Message implementation for ondewo.s2t.ProcessingStep
+ */
+export declare class ProcessingStep implements GrpcMessage {
+  static id: string;
+  /**
+   * Deserialize binary data to message
+   * @param instance message instance
+   */
+  static deserializeBinary(bytes: ByteSource): ProcessingStep;
+  /**
+   * Check all the properties and set default protobuf values if necessary
+   * @param _instance message instance
+   */
+  static refineValues(_instance: ProcessingStep): void;
+  /**
+   * Deserializes / reads binary message into message instance using provided binary reader
+   * @param _instance message instance
+   * @param _reader binary reader instance
+   */
+  static deserializeBinaryFromReader(_instance: ProcessingStep, _reader: BinaryReader): void;
+  /**
+   * Serializes a message to binary format using provided binary reader
+   * @param _instance message instance
+   * @param _writer binary writer instance
+   */
+  static serializeBinaryToWriter(_instance: ProcessingStep, _writer: BinaryWriter): void;
+  private _component;
+  private _step;
+  private _streamTimeSeconds;
+  private _startSeconds;
+  private _durationMs;
+  private _score;
+  private _threshold;
+  private _decision;
+  private _details;
+  /**
+   * Message constructor. Initializes the properties and applies default Protobuf values if necessary
+   * @param _value initial values object or instance of ProcessingStep to deeply clone from
+   */
+  constructor(_value?: RecursivePartial<ProcessingStep.AsObject>);
+  get component(): string;
+  set component(value: string);
+  get step(): string;
+  set step(value: string);
+  get streamTimeSeconds(): number;
+  set streamTimeSeconds(value: number);
+  get startSeconds(): number;
+  set startSeconds(value: number);
+  get durationMs(): number;
+  set durationMs(value: number);
+  get score(): number;
+  set score(value: number);
+  get threshold(): number;
+  set threshold(value: number);
+  get decision(): string;
+  set decision(value: string);
+  get details(): {
+    [prop: string]: string;
+  };
+  set details(value: {
+    [prop: string]: string;
+  });
+  /**
+   * Serialize message to binary data
+   * @param instance message instance
+   */
+  serializeBinary(): any;
+  /**
+   * Cast message to standard JavaScript object (all non-primitive values are deeply cloned)
+   */
+  toObject(): ProcessingStep.AsObject;
+  /**
+   * Convenience method to support JSON.stringify(message), replicates the structure of toObject()
+   */
+  toJSON(): ProcessingStep.AsObject;
+  /**
+   * Cast message to JSON using protobuf JSON notation: https://developers.google.com/protocol-buffers/docs/proto3#json
+   * Attention: output differs from toObject() e.g. enums are represented as names and not as numbers, Timestamp is an ISO Date string format etc.
+   * If the message itself or some of descendant messages is google.protobuf.Any, you MUST provide a message pool as options. If not, the messagePool is not required
+   */
+  toProtobufJSON(options?: ToProtobufJSONOptions): ProcessingStep.AsProtobufJSON;
+}
+export declare namespace ProcessingStep {
+  /**
+   * Standard JavaScript object representation for ProcessingStep
+   */
+  interface AsObject {
+    component: string;
+    step: string;
+    streamTimeSeconds: number;
+    startSeconds: number;
+    durationMs: number;
+    score: number;
+    threshold: number;
+    decision: string;
+    details: {
+      [prop: string]: string;
+    };
+  }
+  /**
+   * Protobuf JSON representation for ProcessingStep
+   */
+  interface AsProtobufJSON {
+    component: string;
+    step: string;
+    streamTimeSeconds: number;
+    startSeconds: number;
+    durationMs: number;
+    score: number;
+    threshold: number;
+    decision: string;
+    details: {
+      [prop: string]: string;
+    };
+  }
+  /**
+   * Message implementation for ondewo.s2t.ProcessingStep.DetailsEntry
+   */
+  class DetailsEntry implements GrpcMessage {
+    static id: string;
+    /**
+     * Deserialize binary data to message
+     * @param instance message instance
+     */
+    static deserializeBinary(bytes: ByteSource): DetailsEntry;
+    /**
+     * Check all the properties and set default protobuf values if necessary
+     * @param _instance message instance
+     */
+    static refineValues(_instance: DetailsEntry): void;
+    /**
+     * Deserializes / reads binary message into message instance using provided binary reader
+     * @param _instance message instance
+     * @param _reader binary reader instance
+     */
+    static deserializeBinaryFromReader(_instance: DetailsEntry, _reader: BinaryReader): void;
+    /**
+     * Serializes a message to binary format using provided binary reader
+     * @param _instance message instance
+     * @param _writer binary writer instance
+     */
+    static serializeBinaryToWriter(_instance: DetailsEntry, _writer: BinaryWriter): void;
+    private _key;
+    private _value;
+    /**
+     * Message constructor. Initializes the properties and applies default Protobuf values if necessary
+     * @param _value initial values object or instance of DetailsEntry to deeply clone from
+     */
+    constructor(_value?: RecursivePartial<DetailsEntry.AsObject>);
+    get key(): string;
+    set key(value: string);
+    get value(): string;
+    set value(value: string);
+    /**
+     * Serialize message to binary data
+     * @param instance message instance
+     */
+    serializeBinary(): any;
+    /**
+     * Cast message to standard JavaScript object (all non-primitive values are deeply cloned)
+     */
+    toObject(): DetailsEntry.AsObject;
+    /**
+     * Convenience method to support JSON.stringify(message), replicates the structure of toObject()
+     */
+    toJSON(): DetailsEntry.AsObject;
+    /**
+     * Cast message to JSON using protobuf JSON notation: https://developers.google.com/protocol-buffers/docs/proto3#json
+     * Attention: output differs from toObject() e.g. enums are represented as names and not as numbers, Timestamp is an ISO Date string format etc.
+     * If the message itself or some of descendant messages is google.protobuf.Any, you MUST provide a message pool as options. If not, the messagePool is not required
+     */
+    toProtobufJSON(options?: ToProtobufJSONOptions): DetailsEntry.AsProtobufJSON;
+  }
+  namespace DetailsEntry {
+    /**
+     * Standard JavaScript object representation for DetailsEntry
+     */
+    interface AsObject {
+      key: string;
+      value: string;
+    }
+    /**
+     * Protobuf JSON representation for DetailsEntry
+     */
+    interface AsProtobufJSON {
+      key: string;
+      value: string;
+    }
   }
 }
 /**
@@ -46701,6 +47368,7 @@ export declare class AcousticModels implements GrpcMessage {
   private _s2tCloudServiceGoogle?;
   private _s2tCloudServiceMicrosoft?;
   private _parakeet?;
+  private _nemotronStreaming?;
   /**
    * Message constructor. Initializes the properties and applies default Protobuf values if necessary
    * @param _value initial values object or instance of AcousticModels to deeply clone from
@@ -46726,6 +47394,8 @@ export declare class AcousticModels implements GrpcMessage {
   set s2tCloudServiceMicrosoft(value: S2tCloudServiceMicrosoft | undefined);
   get parakeet(): Parakeet | undefined;
   set parakeet(value: Parakeet | undefined);
+  get nemotronStreaming(): NemotronStreaming | undefined;
+  set nemotronStreaming(value: NemotronStreaming | undefined);
   /**
    * Serialize message to binary data
    * @param instance message instance
@@ -46761,6 +47431,7 @@ export declare namespace AcousticModels {
     s2tCloudServiceGoogle?: S2tCloudServiceGoogle.AsObject;
     s2tCloudServiceMicrosoft?: S2tCloudServiceMicrosoft.AsObject;
     parakeet?: Parakeet.AsObject;
+    nemotronStreaming?: NemotronStreaming.AsObject;
   }
   /**
    * Protobuf JSON representation for AcousticModels
@@ -46776,6 +47447,7 @@ export declare namespace AcousticModels {
     s2tCloudServiceGoogle: S2tCloudServiceGoogle.AsProtobufJSON | null;
     s2tCloudServiceMicrosoft: S2tCloudServiceMicrosoft.AsProtobufJSON | null;
     parakeet: Parakeet.AsProtobufJSON | null;
+    nemotronStreaming: NemotronStreaming.AsProtobufJSON | null;
   }
 }
 /**
@@ -47592,6 +48264,135 @@ export declare namespace Parakeet {
     checkStatusTimeout: string;
     tritonServerHost: string;
     tritonServerPort: string;
+  }
+}
+/**
+ * Message implementation for ondewo.s2t.NemotronStreaming
+ */
+export declare class NemotronStreaming implements GrpcMessage {
+  static id: string;
+  /**
+   * Deserialize binary data to message
+   * @param instance message instance
+   */
+  static deserializeBinary(bytes: ByteSource): NemotronStreaming;
+  /**
+   * Check all the properties and set default protobuf values if necessary
+   * @param _instance message instance
+   */
+  static refineValues(_instance: NemotronStreaming): void;
+  /**
+   * Deserializes / reads binary message into message instance using provided binary reader
+   * @param _instance message instance
+   * @param _reader binary reader instance
+   */
+  static deserializeBinaryFromReader(_instance: NemotronStreaming, _reader: BinaryReader): void;
+  /**
+   * Serializes a message to binary format using provided binary reader
+   * @param _instance message instance
+   * @param _writer binary writer instance
+   */
+  static serializeBinaryToWriter(_instance: NemotronStreaming, _writer: BinaryWriter): void;
+  private _tritonModelName;
+  private _tritonModelVersion;
+  private _offlineTritonModelName;
+  private _offlineTritonModelVersion;
+  private _checkStatusTimeout;
+  private _tritonServerHost;
+  private _tritonServerPort;
+  private _language;
+  private _lookahead;
+  private _wordTiming;
+  private _finalFromOffline;
+  private _applyTranscribeNotFinalPeriod;
+  private _requestTimeoutSeconds;
+  /**
+   * Message constructor. Initializes the properties and applies default Protobuf values if necessary
+   * @param _value initial values object or instance of NemotronStreaming to deeply clone from
+   */
+  constructor(_value?: RecursivePartial<NemotronStreaming.AsObject>);
+  get tritonModelName(): string;
+  set tritonModelName(value: string);
+  get tritonModelVersion(): string;
+  set tritonModelVersion(value: string);
+  get offlineTritonModelName(): string;
+  set offlineTritonModelName(value: string);
+  get offlineTritonModelVersion(): string;
+  set offlineTritonModelVersion(value: string);
+  get checkStatusTimeout(): string;
+  set checkStatusTimeout(value: string);
+  get tritonServerHost(): string;
+  set tritonServerHost(value: string);
+  get tritonServerPort(): string;
+  set tritonServerPort(value: string);
+  get language(): string;
+  set language(value: string);
+  get lookahead(): string;
+  set lookahead(value: string);
+  get wordTiming(): string;
+  set wordTiming(value: string);
+  get finalFromOffline(): boolean;
+  set finalFromOffline(value: boolean);
+  get applyTranscribeNotFinalPeriod(): boolean;
+  set applyTranscribeNotFinalPeriod(value: boolean);
+  get requestTimeoutSeconds(): number;
+  set requestTimeoutSeconds(value: number);
+  /**
+   * Serialize message to binary data
+   * @param instance message instance
+   */
+  serializeBinary(): any;
+  /**
+   * Cast message to standard JavaScript object (all non-primitive values are deeply cloned)
+   */
+  toObject(): NemotronStreaming.AsObject;
+  /**
+   * Convenience method to support JSON.stringify(message), replicates the structure of toObject()
+   */
+  toJSON(): NemotronStreaming.AsObject;
+  /**
+   * Cast message to JSON using protobuf JSON notation: https://developers.google.com/protocol-buffers/docs/proto3#json
+   * Attention: output differs from toObject() e.g. enums are represented as names and not as numbers, Timestamp is an ISO Date string format etc.
+   * If the message itself or some of descendant messages is google.protobuf.Any, you MUST provide a message pool as options. If not, the messagePool is not required
+   */
+  toProtobufJSON(options?: ToProtobufJSONOptions): NemotronStreaming.AsProtobufJSON;
+}
+export declare namespace NemotronStreaming {
+  /**
+   * Standard JavaScript object representation for NemotronStreaming
+   */
+  interface AsObject {
+    tritonModelName: string;
+    tritonModelVersion: string;
+    offlineTritonModelName: string;
+    offlineTritonModelVersion: string;
+    checkStatusTimeout: string;
+    tritonServerHost: string;
+    tritonServerPort: string;
+    language: string;
+    lookahead: string;
+    wordTiming: string;
+    finalFromOffline: boolean;
+    applyTranscribeNotFinalPeriod: boolean;
+    requestTimeoutSeconds: number;
+  }
+  /**
+   * Protobuf JSON representation for NemotronStreaming
+   */
+  interface AsProtobufJSON {
+    tritonModelName: string;
+    tritonModelVersion: string;
+    offlineTritonModelName: string;
+    offlineTritonModelVersion: string;
+    checkStatusTimeout: string;
+    tritonServerHost: string;
+    tritonServerPort: string;
+    language: string;
+    lookahead: string;
+    wordTiming: string;
+    finalFromOffline: boolean;
+    applyTranscribeNotFinalPeriod: boolean;
+    requestTimeoutSeconds: number;
   }
 }
 /**
@@ -56943,6 +57744,7 @@ export declare class CreateAgentRequest implements GrpcMessage {
   static serializeBinaryToWriter(_instance: CreateAgentRequest, _writer: BinaryWriter): void;
   private _agent?;
   private _agentView;
+  private _skipSystemEntities;
   /**
    * Message constructor. Initializes the properties and applies default Protobuf values if necessary
    * @param _value initial values object or instance of CreateAgentRequest to deeply clone from
@@ -56952,6 +57754,8 @@ export declare class CreateAgentRequest implements GrpcMessage {
   set agent(value: Agent | undefined);
   get agentView(): AgentView;
   set agentView(value: AgentView);
+  get skipSystemEntities(): boolean;
+  set skipSystemEntities(value: boolean);
   /**
    * Serialize message to binary data
    * @param instance message instance
@@ -56979,6 +57783,7 @@ export declare namespace CreateAgentRequest {
   interface AsObject {
     agent?: Agent.AsObject;
     agentView: AgentView;
+    skipSystemEntities: boolean;
   }
   /**
    * Protobuf JSON representation for CreateAgentRequest
@@ -56986,6 +57791,7 @@ export declare namespace CreateAgentRequest {
   interface AsProtobufJSON {
     agent: Agent.AsProtobufJSON | null;
     agentView: string;
+    skipSystemEntities: boolean;
   }
 }
 /**

@@ -3,8 +3,7 @@ import * as googleProtobuf000 from "@ngx-grpc/well-known-types";
 import { GrpcCallType, GrpcMetadata, uint8ArrayToBase64 } from "@ngx-grpc/common";
 import * as i0 from "@angular/core";
 import { Inject, Injectable, InjectionToken, Optional, inject, makeEnvironmentProviders } from "@angular/core";
-import * as i1 from "@ngx-grpc/core";
-import { GRPC_CLIENT_FACTORY, GRPC_INTERCEPTORS, takeMessages, throwStatusErrors } from "@ngx-grpc/core";
+import { GRPC_CLIENT_FACTORY, GRPC_INTERCEPTORS, GrpcHandler, takeMessages, throwStatusErrors } from "@ngx-grpc/core";
 import { HttpClient, HttpErrorResponse, HttpHeaders } from "@angular/common/http";
 import { Observable, catchError, firstValueFrom, from, isObservable, map, of, switchMap, throwError, timeout } from "rxjs";
 var Http = class Http {
@@ -31423,6 +31422,8 @@ var HeardTextPrecision;
 	HeardTextPrecision[HeardTextPrecision["HEARD_TEXT_PRECISION_FULL"] = 2] = "HEARD_TEXT_PRECISION_FULL";
 	HeardTextPrecision[HeardTextPrecision["HEARD_TEXT_PRECISION_ESTIMATED_SERVER"] = 3] = "HEARD_TEXT_PRECISION_ESTIMATED_SERVER";
 	HeardTextPrecision[HeardTextPrecision["HEARD_TEXT_PRECISION_PROPORTIONAL"] = 4] = "HEARD_TEXT_PRECISION_PROPORTIONAL";
+	HeardTextPrecision[HeardTextPrecision["HEARD_TEXT_PRECISION_SENTENCE_ALIGNED"] = 5] = "HEARD_TEXT_PRECISION_SENTENCE_ALIGNED";
+	HeardTextPrecision[HeardTextPrecision["HEARD_TEXT_PRECISION_WORD_TIMED"] = 6] = "HEARD_TEXT_PRECISION_WORD_TIMED";
 })(HeardTextPrecision || (HeardTextPrecision = {}));
 var TurnControlAckStatus;
 (function(TurnControlAckStatus) {
@@ -31476,6 +31477,12 @@ var AudioEncoding;
 	AudioEncoding[AudioEncoding["AUDIO_ENCODING_OGG_OPUS"] = 6] = "AUDIO_ENCODING_OGG_OPUS";
 	AudioEncoding[AudioEncoding["AUDIO_ENCODING_SPEEX_WITH_HEADER_BYTE"] = 7] = "AUDIO_ENCODING_SPEEX_WITH_HEADER_BYTE";
 })(AudioEncoding || (AudioEncoding = {}));
+var SessionStepInterruptionPhase;
+(function(SessionStepInterruptionPhase) {
+	SessionStepInterruptionPhase[SessionStepInterruptionPhase["SESSION_STEP_INTERRUPTION_PHASE_UNSPECIFIED"] = 0] = "SESSION_STEP_INTERRUPTION_PHASE_UNSPECIFIED";
+	SessionStepInterruptionPhase[SessionStepInterruptionPhase["SESSION_STEP_INTERRUPTION_PHASE_GENERATING"] = 1] = "SESSION_STEP_INTERRUPTION_PHASE_GENERATING";
+	SessionStepInterruptionPhase[SessionStepInterruptionPhase["SESSION_STEP_INTERRUPTION_PHASE_FINISHED"] = 2] = "SESSION_STEP_INTERRUPTION_PHASE_FINISHED";
+})(SessionStepInterruptionPhase || (SessionStepInterruptionPhase = {}));
 var ComparisonOperator;
 (function(ComparisonOperator) {
 	ComparisonOperator[ComparisonOperator["EQUAL"] = 0] = "EQUAL";
@@ -39890,6 +39897,7 @@ var SessionStep = class SessionStep {
 		_instance.modifiedBy = _instance.modifiedBy || "";
 		_instance.audioFileResources = _instance.audioFileResources || [];
 		_instance.llmTelemetryReport = _instance.llmTelemetryReport || void 0;
+		_instance.interruption = _instance.interruption || void 0;
 	}
 	static deserializeBinaryFromReader(_instance, _reader) {
 		while (_reader.nextField()) {
@@ -39938,6 +39946,10 @@ var SessionStep = class SessionStep {
 					_instance.llmTelemetryReport = new LlmTelemetryReport();
 					_reader.readMessage(_instance.llmTelemetryReport, LlmTelemetryReport.deserializeBinaryFromReader);
 					break;
+				case 12:
+					_instance.interruption = new SessionStepInterruption();
+					_reader.readMessage(_instance.interruption, SessionStepInterruption.deserializeBinaryFromReader);
+					break;
 				default: _reader.skipField();
 			}
 		}
@@ -39955,6 +39967,7 @@ var SessionStep = class SessionStep {
 		if (_instance.modifiedBy) _writer.writeString(9, _instance.modifiedBy);
 		if (_instance.audioFileResources && _instance.audioFileResources.length) _writer.writeRepeatedMessage(10, _instance.audioFileResources, AudioFileResource.serializeBinaryToWriter);
 		if (_instance.llmTelemetryReport) _writer.writeMessage(11, _instance.llmTelemetryReport, LlmTelemetryReport.serializeBinaryToWriter);
+		if (_instance.interruption) _writer.writeMessage(12, _instance.interruption, SessionStepInterruption.serializeBinaryToWriter);
 	}
 	constructor(_value) {
 		_value = _value || {};
@@ -39969,6 +39982,7 @@ var SessionStep = class SessionStep {
 		this.modifiedBy = _value.modifiedBy;
 		this.audioFileResources = (_value.audioFileResources || []).map((m) => new AudioFileResource(m));
 		this.llmTelemetryReport = _value.llmTelemetryReport ? new LlmTelemetryReport(_value.llmTelemetryReport) : void 0;
+		this.interruption = _value.interruption ? new SessionStepInterruption(_value.interruption) : void 0;
 		SessionStep.refineValues(this);
 	}
 	get name() {
@@ -40037,6 +40051,12 @@ var SessionStep = class SessionStep {
 	set llmTelemetryReport(value) {
 		this._llmTelemetryReport = value;
 	}
+	get interruption() {
+		return this._interruption;
+	}
+	set interruption(value) {
+		this._interruption = value;
+	}
 	serializeBinary() {
 		const writer = new BinaryWriter();
 		SessionStep.serializeBinaryToWriter(this, writer);
@@ -40054,7 +40074,8 @@ var SessionStep = class SessionStep {
 			createdBy: this.createdBy,
 			modifiedBy: this.modifiedBy,
 			audioFileResources: (this.audioFileResources || []).map((m) => m.toObject()),
-			llmTelemetryReport: this.llmTelemetryReport ? this.llmTelemetryReport.toObject() : void 0
+			llmTelemetryReport: this.llmTelemetryReport ? this.llmTelemetryReport.toObject() : void 0,
+			interruption: this.interruption ? this.interruption.toObject() : void 0
 		};
 	}
 	toJSON() {
@@ -40072,7 +40093,219 @@ var SessionStep = class SessionStep {
 			createdBy: this.createdBy,
 			modifiedBy: this.modifiedBy,
 			audioFileResources: (this.audioFileResources || []).map((m) => m.toProtobufJSON(options)),
-			llmTelemetryReport: this.llmTelemetryReport ? this.llmTelemetryReport.toProtobufJSON(options) : null
+			llmTelemetryReport: this.llmTelemetryReport ? this.llmTelemetryReport.toProtobufJSON(options) : null,
+			interruption: this.interruption ? this.interruption.toProtobufJSON(options) : null
+		};
+	}
+};
+var SessionStepInterruption = class SessionStepInterruption {
+	static {
+		this.id = "ondewo.nlu.SessionStepInterruption";
+	}
+	static deserializeBinary(bytes) {
+		const instance = new SessionStepInterruption();
+		SessionStepInterruption.deserializeBinaryFromReader(instance, new BinaryReader(bytes));
+		return instance;
+	}
+	static refineValues(_instance) {
+		_instance.interrupted = _instance.interrupted || false;
+		_instance.cancelled = _instance.cancelled || false;
+		_instance.phase = _instance.phase || 0;
+		_instance.turnInterruptionReason = _instance.turnInterruptionReason || 0;
+		_instance.heardReportRevision = _instance.heardReportRevision || 0;
+		_instance.heardTextPrecision = _instance.heardTextPrecision || 0;
+		_instance.heardCharCount = _instance.heardCharCount || 0;
+		_instance.totalCharCount = _instance.totalCharCount || 0;
+		_instance.generatedText = _instance.generatedText || "";
+		_instance.toolsInFlight = _instance.toolsInFlight || [];
+		_instance.skippedSipTriggerCount = _instance.skippedSipTriggerCount || 0;
+		_instance.callerOverlapDurationInS = _instance.callerOverlapDurationInS || 0;
+	}
+	static deserializeBinaryFromReader(_instance, _reader) {
+		while (_reader.nextField()) {
+			if (_reader.isEndGroup()) break;
+			switch (_reader.getFieldNumber()) {
+				case 1:
+					_instance.interrupted = _reader.readBool();
+					break;
+				case 2:
+					_instance.cancelled = _reader.readBool();
+					break;
+				case 3:
+					_instance.phase = _reader.readEnum();
+					break;
+				case 4:
+					_instance.turnInterruptionReason = _reader.readEnum();
+					break;
+				case 5:
+					_instance.heardReportRevision = _reader.readInt32();
+					break;
+				case 6:
+					_instance.heardTextPrecision = _reader.readEnum();
+					break;
+				case 7:
+					_instance.heardCharCount = _reader.readInt32();
+					break;
+				case 8:
+					_instance.totalCharCount = _reader.readInt32();
+					break;
+				case 9:
+					_instance.generatedText = _reader.readString();
+					break;
+				case 10:
+					(_instance.toolsInFlight = _instance.toolsInFlight || []).push(_reader.readString());
+					break;
+				case 11:
+					_instance.skippedSipTriggerCount = _reader.readInt32();
+					break;
+				case 12:
+					_instance.callerOverlapDurationInS = _reader.readFloat();
+					break;
+				default: _reader.skipField();
+			}
+		}
+		SessionStepInterruption.refineValues(_instance);
+	}
+	static serializeBinaryToWriter(_instance, _writer) {
+		if (_instance.interrupted) _writer.writeBool(1, _instance.interrupted);
+		if (_instance.cancelled) _writer.writeBool(2, _instance.cancelled);
+		if (_instance.phase) _writer.writeEnum(3, _instance.phase);
+		if (_instance.turnInterruptionReason) _writer.writeEnum(4, _instance.turnInterruptionReason);
+		if (_instance.heardReportRevision) _writer.writeInt32(5, _instance.heardReportRevision);
+		if (_instance.heardTextPrecision) _writer.writeEnum(6, _instance.heardTextPrecision);
+		if (_instance.heardCharCount) _writer.writeInt32(7, _instance.heardCharCount);
+		if (_instance.totalCharCount) _writer.writeInt32(8, _instance.totalCharCount);
+		if (_instance.generatedText) _writer.writeString(9, _instance.generatedText);
+		if (_instance.toolsInFlight && _instance.toolsInFlight.length) _writer.writeRepeatedString(10, _instance.toolsInFlight);
+		if (_instance.skippedSipTriggerCount) _writer.writeInt32(11, _instance.skippedSipTriggerCount);
+		if (_instance.callerOverlapDurationInS) _writer.writeFloat(12, _instance.callerOverlapDurationInS);
+	}
+	constructor(_value) {
+		_value = _value || {};
+		this.interrupted = _value.interrupted;
+		this.cancelled = _value.cancelled;
+		this.phase = _value.phase;
+		this.turnInterruptionReason = _value.turnInterruptionReason;
+		this.heardReportRevision = _value.heardReportRevision;
+		this.heardTextPrecision = _value.heardTextPrecision;
+		this.heardCharCount = _value.heardCharCount;
+		this.totalCharCount = _value.totalCharCount;
+		this.generatedText = _value.generatedText;
+		this.toolsInFlight = (_value.toolsInFlight || []).slice();
+		this.skippedSipTriggerCount = _value.skippedSipTriggerCount;
+		this.callerOverlapDurationInS = _value.callerOverlapDurationInS;
+		SessionStepInterruption.refineValues(this);
+	}
+	get interrupted() {
+		return this._interrupted;
+	}
+	set interrupted(value) {
+		this._interrupted = value;
+	}
+	get cancelled() {
+		return this._cancelled;
+	}
+	set cancelled(value) {
+		this._cancelled = value;
+	}
+	get phase() {
+		return this._phase;
+	}
+	set phase(value) {
+		this._phase = value;
+	}
+	get turnInterruptionReason() {
+		return this._turnInterruptionReason;
+	}
+	set turnInterruptionReason(value) {
+		this._turnInterruptionReason = value;
+	}
+	get heardReportRevision() {
+		return this._heardReportRevision;
+	}
+	set heardReportRevision(value) {
+		this._heardReportRevision = value;
+	}
+	get heardTextPrecision() {
+		return this._heardTextPrecision;
+	}
+	set heardTextPrecision(value) {
+		this._heardTextPrecision = value;
+	}
+	get heardCharCount() {
+		return this._heardCharCount;
+	}
+	set heardCharCount(value) {
+		this._heardCharCount = value;
+	}
+	get totalCharCount() {
+		return this._totalCharCount;
+	}
+	set totalCharCount(value) {
+		this._totalCharCount = value;
+	}
+	get generatedText() {
+		return this._generatedText;
+	}
+	set generatedText(value) {
+		this._generatedText = value;
+	}
+	get toolsInFlight() {
+		return this._toolsInFlight;
+	}
+	set toolsInFlight(value) {
+		this._toolsInFlight = value;
+	}
+	get skippedSipTriggerCount() {
+		return this._skippedSipTriggerCount;
+	}
+	set skippedSipTriggerCount(value) {
+		this._skippedSipTriggerCount = value;
+	}
+	get callerOverlapDurationInS() {
+		return this._callerOverlapDurationInS;
+	}
+	set callerOverlapDurationInS(value) {
+		this._callerOverlapDurationInS = value;
+	}
+	serializeBinary() {
+		const writer = new BinaryWriter();
+		SessionStepInterruption.serializeBinaryToWriter(this, writer);
+		return writer.getResultBuffer();
+	}
+	toObject() {
+		return {
+			interrupted: this.interrupted,
+			cancelled: this.cancelled,
+			phase: this.phase,
+			turnInterruptionReason: this.turnInterruptionReason,
+			heardReportRevision: this.heardReportRevision,
+			heardTextPrecision: this.heardTextPrecision,
+			heardCharCount: this.heardCharCount,
+			totalCharCount: this.totalCharCount,
+			generatedText: this.generatedText,
+			toolsInFlight: (this.toolsInFlight || []).slice(),
+			skippedSipTriggerCount: this.skippedSipTriggerCount,
+			callerOverlapDurationInS: this.callerOverlapDurationInS
+		};
+	}
+	toJSON() {
+		return this.toObject();
+	}
+	toProtobufJSON(options) {
+		return {
+			interrupted: this.interrupted,
+			cancelled: this.cancelled,
+			phase: SessionStepInterruptionPhase[this.phase === null || this.phase === void 0 ? 0 : this.phase],
+			turnInterruptionReason: TurnInterruptionReason[this.turnInterruptionReason === null || this.turnInterruptionReason === void 0 ? 0 : this.turnInterruptionReason],
+			heardReportRevision: this.heardReportRevision,
+			heardTextPrecision: HeardTextPrecision[this.heardTextPrecision === null || this.heardTextPrecision === void 0 ? 0 : this.heardTextPrecision],
+			heardCharCount: this.heardCharCount,
+			totalCharCount: this.totalCharCount,
+			generatedText: this.generatedText,
+			toolsInFlight: (this.toolsInFlight || []).slice(),
+			skippedSipTriggerCount: this.skippedSipTriggerCount,
+			callerOverlapDurationInS: this.callerOverlapDurationInS
 		};
 	}
 };
@@ -50576,6 +50809,7 @@ var StreamingSynthesizeResponse = class StreamingSynthesizeResponse {
 		_instance.config = _instance.config || void 0;
 		_instance.normalizedText = _instance.normalizedText || "";
 		_instance.sampleRate = _instance.sampleRate || 0;
+		_instance.wordTimings = _instance.wordTimings || [];
 	}
 	static deserializeBinaryFromReader(_instance, _reader) {
 		while (_reader.nextField()) {
@@ -50606,6 +50840,17 @@ var StreamingSynthesizeResponse = class StreamingSynthesizeResponse {
 				case 8:
 					_instance.sampleRate = _reader.readFloat();
 					break;
+				case 9:
+					_instance.textStartChar = _reader.readInt32();
+					break;
+				case 10:
+					_instance.textEndChar = _reader.readInt32();
+					break;
+				case 11:
+					const messageInitializer11 = new WordTiming();
+					_reader.readMessage(messageInitializer11, WordTiming.deserializeBinaryFromReader);
+					(_instance.wordTimings = _instance.wordTimings || []).push(messageInitializer11);
+					break;
 				default: _reader.skipField();
 			}
 		}
@@ -50620,6 +50865,9 @@ var StreamingSynthesizeResponse = class StreamingSynthesizeResponse {
 		if (_instance.config) _writer.writeMessage(6, _instance.config, RequestConfig.serializeBinaryToWriter);
 		if (_instance.normalizedText) _writer.writeString(7, _instance.normalizedText);
 		if (_instance.sampleRate) _writer.writeFloat(8, _instance.sampleRate);
+		if (_instance.textStartChar !== void 0 && _instance.textStartChar !== null) _writer.writeInt32(9, _instance.textStartChar);
+		if (_instance.textEndChar !== void 0 && _instance.textEndChar !== null) _writer.writeInt32(10, _instance.textEndChar);
+		if (_instance.wordTimings && _instance.wordTimings.length) _writer.writeRepeatedMessage(11, _instance.wordTimings, WordTiming.serializeBinaryToWriter);
 	}
 	constructor(_value) {
 		_value = _value || {};
@@ -50631,6 +50879,9 @@ var StreamingSynthesizeResponse = class StreamingSynthesizeResponse {
 		this.config = _value.config ? new RequestConfig(_value.config) : void 0;
 		this.normalizedText = _value.normalizedText;
 		this.sampleRate = _value.sampleRate;
+		this.textStartChar = _value.textStartChar;
+		this.textEndChar = _value.textEndChar;
+		this.wordTimings = (_value.wordTimings || []).map((m) => new WordTiming(m));
 		StreamingSynthesizeResponse.refineValues(this);
 	}
 	get audioUuid() {
@@ -50681,6 +50932,24 @@ var StreamingSynthesizeResponse = class StreamingSynthesizeResponse {
 	set sampleRate(value) {
 		this._sampleRate = value;
 	}
+	get textStartChar() {
+		return this._textStartChar;
+	}
+	set textStartChar(value) {
+		this._textStartChar = value;
+	}
+	get textEndChar() {
+		return this._textEndChar;
+	}
+	set textEndChar(value) {
+		this._textEndChar = value;
+	}
+	get wordTimings() {
+		return this._wordTimings;
+	}
+	set wordTimings(value) {
+		this._wordTimings = value;
+	}
 	serializeBinary() {
 		const writer = new BinaryWriter();
 		StreamingSynthesizeResponse.serializeBinaryToWriter(this, writer);
@@ -50695,7 +50964,10 @@ var StreamingSynthesizeResponse = class StreamingSynthesizeResponse {
 			text: this.text,
 			config: this.config ? this.config.toObject() : void 0,
 			normalizedText: this.normalizedText,
-			sampleRate: this.sampleRate
+			sampleRate: this.sampleRate,
+			textStartChar: this.textStartChar,
+			textEndChar: this.textEndChar,
+			wordTimings: (this.wordTimings || []).map((m) => m.toObject())
 		};
 	}
 	toJSON() {
@@ -50710,7 +50982,121 @@ var StreamingSynthesizeResponse = class StreamingSynthesizeResponse {
 			text: this.text,
 			config: this.config ? this.config.toProtobufJSON(options) : null,
 			normalizedText: this.normalizedText,
-			sampleRate: this.sampleRate
+			sampleRate: this.sampleRate,
+			textStartChar: this.textStartChar,
+			textEndChar: this.textEndChar,
+			wordTimings: (this.wordTimings || []).map((m) => m.toProtobufJSON(options))
+		};
+	}
+};
+var WordTiming = class WordTiming {
+	static {
+		this.id = "ondewo.t2s.WordTiming";
+	}
+	static deserializeBinary(bytes) {
+		const instance = new WordTiming();
+		WordTiming.deserializeBinaryFromReader(instance, new BinaryReader(bytes));
+		return instance;
+	}
+	static refineValues(_instance) {
+		_instance.word = _instance.word || "";
+		_instance.startTimeInS = _instance.startTimeInS || 0;
+		_instance.endTimeInS = _instance.endTimeInS || 0;
+	}
+	static deserializeBinaryFromReader(_instance, _reader) {
+		while (_reader.nextField()) {
+			if (_reader.isEndGroup()) break;
+			switch (_reader.getFieldNumber()) {
+				case 1:
+					_instance.word = _reader.readString();
+					break;
+				case 2:
+					_instance.startTimeInS = _reader.readFloat();
+					break;
+				case 3:
+					_instance.endTimeInS = _reader.readFloat();
+					break;
+				case 4:
+					_instance.textStartChar = _reader.readInt32();
+					break;
+				case 5:
+					_instance.textEndChar = _reader.readInt32();
+					break;
+				default: _reader.skipField();
+			}
+		}
+		WordTiming.refineValues(_instance);
+	}
+	static serializeBinaryToWriter(_instance, _writer) {
+		if (_instance.word) _writer.writeString(1, _instance.word);
+		if (_instance.startTimeInS) _writer.writeFloat(2, _instance.startTimeInS);
+		if (_instance.endTimeInS) _writer.writeFloat(3, _instance.endTimeInS);
+		if (_instance.textStartChar !== void 0 && _instance.textStartChar !== null) _writer.writeInt32(4, _instance.textStartChar);
+		if (_instance.textEndChar !== void 0 && _instance.textEndChar !== null) _writer.writeInt32(5, _instance.textEndChar);
+	}
+	constructor(_value) {
+		_value = _value || {};
+		this.word = _value.word;
+		this.startTimeInS = _value.startTimeInS;
+		this.endTimeInS = _value.endTimeInS;
+		this.textStartChar = _value.textStartChar;
+		this.textEndChar = _value.textEndChar;
+		WordTiming.refineValues(this);
+	}
+	get word() {
+		return this._word;
+	}
+	set word(value) {
+		this._word = value;
+	}
+	get startTimeInS() {
+		return this._startTimeInS;
+	}
+	set startTimeInS(value) {
+		this._startTimeInS = value;
+	}
+	get endTimeInS() {
+		return this._endTimeInS;
+	}
+	set endTimeInS(value) {
+		this._endTimeInS = value;
+	}
+	get textStartChar() {
+		return this._textStartChar;
+	}
+	set textStartChar(value) {
+		this._textStartChar = value;
+	}
+	get textEndChar() {
+		return this._textEndChar;
+	}
+	set textEndChar(value) {
+		this._textEndChar = value;
+	}
+	serializeBinary() {
+		const writer = new BinaryWriter();
+		WordTiming.serializeBinaryToWriter(this, writer);
+		return writer.getResultBuffer();
+	}
+	toObject() {
+		return {
+			word: this.word,
+			startTimeInS: this.startTimeInS,
+			endTimeInS: this.endTimeInS,
+			textStartChar: this.textStartChar,
+			textEndChar: this.textEndChar
+		};
+	}
+	toJSON() {
+		return this.toObject();
+	}
+	toProtobufJSON(options) {
+		return {
+			word: this.word,
+			startTimeInS: this.startTimeInS,
+			endTimeInS: this.endTimeInS,
+			textStartChar: this.textStartChar,
+			textEndChar: this.textEndChar
 		};
 	}
 };
@@ -55514,6 +55900,10 @@ var TranscribeRequestConfig = class TranscribeRequestConfig {
 					_instance.pyannote = new Pyannote();
 					_reader.readMessage(_instance.pyannote, Pyannote.deserializeBinaryFromReader);
 					break;
+				case 13:
+					_instance.silero = new Silero();
+					_reader.readMessage(_instance.silero, Silero.deserializeBinaryFromReader);
+					break;
 				case 8:
 					_instance.returnOptions = new TranscriptionReturnOptions();
 					_reader.readMessage(_instance.returnOptions, TranscriptionReturnOptions.deserializeBinaryFromReader);
@@ -55532,6 +55922,9 @@ var TranscribeRequestConfig = class TranscribeRequestConfig {
 					_instance.s2tCloudProviderConfig = new S2tCloudProviderConfig();
 					_reader.readMessage(_instance.s2tCloudProviderConfig, S2tCloudProviderConfig.deserializeBinaryFromReader);
 					break;
+				case 20:
+					_instance.acousticModelLookahead = _reader.readInt64String();
+					break;
 				default: _reader.skipField();
 			}
 		}
@@ -55544,11 +55937,13 @@ var TranscribeRequestConfig = class TranscribeRequestConfig {
 		if (_instance.postProcessing) _writer.writeMessage(4, _instance.postProcessing, PostProcessingOptions.serializeBinaryToWriter);
 		if (_instance.utteranceDetection) _writer.writeMessage(5, _instance.utteranceDetection, UtteranceDetectionOptions.serializeBinaryToWriter);
 		if (_instance.pyannote) _writer.writeMessage(6, _instance.pyannote, Pyannote.serializeBinaryToWriter);
+		if (_instance.silero) _writer.writeMessage(13, _instance.silero, Silero.serializeBinaryToWriter);
 		if (_instance.returnOptions) _writer.writeMessage(8, _instance.returnOptions, TranscriptionReturnOptions.serializeBinaryToWriter);
 		if (_instance.language !== void 0 && _instance.language !== null) _writer.writeString(9, _instance.language);
 		if (_instance.task !== void 0 && _instance.task !== null) _writer.writeString(10, _instance.task);
 		if (_instance.s2tServiceConfig) _writer.writeMessage(11, _instance.s2tServiceConfig, googleProtobuf000.Struct.serializeBinaryToWriter);
 		if (_instance.s2tCloudProviderConfig) _writer.writeMessage(12, _instance.s2tCloudProviderConfig, S2tCloudProviderConfig.serializeBinaryToWriter);
+		if (_instance.acousticModelLookahead !== void 0 && _instance.acousticModelLookahead !== null) _writer.writeInt64String(20, _instance.acousticModelLookahead);
 	}
 	constructor(_value) {
 		this._oneofLanguageModelName = TranscribeRequestConfig.OneofLanguageModelNameCase.none;
@@ -55563,11 +55958,13 @@ var TranscribeRequestConfig = class TranscribeRequestConfig {
 		this.postProcessing = _value.postProcessing ? new PostProcessingOptions(_value.postProcessing) : void 0;
 		this.utteranceDetection = _value.utteranceDetection ? new UtteranceDetectionOptions(_value.utteranceDetection) : void 0;
 		this.pyannote = _value.pyannote ? new Pyannote(_value.pyannote) : void 0;
+		this.silero = _value.silero ? new Silero(_value.silero) : void 0;
 		this.returnOptions = _value.returnOptions ? new TranscriptionReturnOptions(_value.returnOptions) : void 0;
 		this.language = _value.language;
 		this.task = _value.task;
 		this.s2tServiceConfig = _value.s2tServiceConfig ? new googleProtobuf000.Struct(_value.s2tServiceConfig) : void 0;
 		this.s2tCloudProviderConfig = _value.s2tCloudProviderConfig ? new S2tCloudProviderConfig(_value.s2tCloudProviderConfig) : void 0;
+		this.acousticModelLookahead = _value.acousticModelLookahead;
 		TranscribeRequestConfig.refineValues(this);
 	}
 	get s2tPipelineId() {
@@ -55607,8 +56004,21 @@ var TranscribeRequestConfig = class TranscribeRequestConfig {
 		return this._pyannote;
 	}
 	set pyannote(value) {
-		if (value !== void 0 && value !== null) this._voiceActivityDetection = TranscribeRequestConfig.VoiceActivityDetectionCase.pyannote;
+		if (value !== void 0 && value !== null) {
+			this._silero = void 0;
+			this._voiceActivityDetection = TranscribeRequestConfig.VoiceActivityDetectionCase.pyannote;
+		}
 		this._pyannote = value;
+	}
+	get silero() {
+		return this._silero;
+	}
+	set silero(value) {
+		if (value !== void 0 && value !== null) {
+			this._pyannote = void 0;
+			this._voiceActivityDetection = TranscribeRequestConfig.VoiceActivityDetectionCase.silero;
+		}
+		this._silero = value;
 	}
 	get returnOptions() {
 		return this._returnOptions;
@@ -55641,6 +56051,12 @@ var TranscribeRequestConfig = class TranscribeRequestConfig {
 	set s2tCloudProviderConfig(value) {
 		this._s2tCloudProviderConfig = value;
 	}
+	get acousticModelLookahead() {
+		return this._acousticModelLookahead;
+	}
+	set acousticModelLookahead(value) {
+		this._acousticModelLookahead = value;
+	}
 	get oneofLanguageModelName() {
 		return this._oneofLanguageModelName;
 	}
@@ -55669,11 +56085,13 @@ var TranscribeRequestConfig = class TranscribeRequestConfig {
 			postProcessing: this.postProcessing ? this.postProcessing.toObject() : void 0,
 			utteranceDetection: this.utteranceDetection ? this.utteranceDetection.toObject() : void 0,
 			pyannote: this.pyannote ? this.pyannote.toObject() : void 0,
+			silero: this.silero ? this.silero.toObject() : void 0,
 			returnOptions: this.returnOptions ? this.returnOptions.toObject() : void 0,
 			language: this.language,
 			task: this.task,
 			s2tServiceConfig: this.s2tServiceConfig ? this.s2tServiceConfig.toObject() : void 0,
-			s2tCloudProviderConfig: this.s2tCloudProviderConfig ? this.s2tCloudProviderConfig.toObject() : void 0
+			s2tCloudProviderConfig: this.s2tCloudProviderConfig ? this.s2tCloudProviderConfig.toObject() : void 0,
+			acousticModelLookahead: this.acousticModelLookahead
 		};
 	}
 	toJSON() {
@@ -55687,11 +56105,13 @@ var TranscribeRequestConfig = class TranscribeRequestConfig {
 			postProcessing: this.postProcessing ? this.postProcessing.toProtobufJSON(options) : null,
 			utteranceDetection: this.utteranceDetection ? this.utteranceDetection.toProtobufJSON(options) : null,
 			pyannote: this.pyannote ? this.pyannote.toProtobufJSON(options) : null,
+			silero: this.silero ? this.silero.toProtobufJSON(options) : null,
 			returnOptions: this.returnOptions ? this.returnOptions.toProtobufJSON(options) : null,
 			language: this.language,
 			task: this.task,
 			s2tServiceConfig: this.s2tServiceConfig ? this.s2tServiceConfig.toProtobufJSON(options) : null,
-			s2tCloudProviderConfig: this.s2tCloudProviderConfig ? this.s2tCloudProviderConfig.toProtobufJSON(options) : null
+			s2tCloudProviderConfig: this.s2tCloudProviderConfig ? this.s2tCloudProviderConfig.toProtobufJSON(options) : null,
+			acousticModelLookahead: this.acousticModelLookahead
 		};
 	}
 };
@@ -55711,6 +56131,7 @@ var TranscribeRequestConfig = class TranscribeRequestConfig {
 	(function(VoiceActivityDetectionCase) {
 		VoiceActivityDetectionCase[VoiceActivityDetectionCase["none"] = 0] = "none";
 		VoiceActivityDetectionCase[VoiceActivityDetectionCase["pyannote"] = 1] = "pyannote";
+		VoiceActivityDetectionCase[VoiceActivityDetectionCase["silero"] = 2] = "silero";
 	})(TranscribeRequestConfig.VoiceActivityDetectionCase || (TranscribeRequestConfig.VoiceActivityDetectionCase = {}));
 	(function(OneofReturnOptionsCase) {
 		OneofReturnOptionsCase[OneofReturnOptionsCase["none"] = 0] = "none";
@@ -56215,6 +56636,8 @@ var TranscriptionReturnOptions = class TranscriptionReturnOptions {
 		_instance.returnAlternativeWordsNr = _instance.returnAlternativeWordsNr || 0;
 		_instance.returnWordTiming = _instance.returnWordTiming || false;
 		_instance.returnEndOfSpeechCandidate = _instance.returnEndOfSpeechCandidate || false;
+		_instance.returnTurnDecisions = _instance.returnTurnDecisions || false;
+		_instance.returnProcessingMetrics = _instance.returnProcessingMetrics || false;
 	}
 	static deserializeBinaryFromReader(_instance, _reader) {
 		while (_reader.nextField()) {
@@ -56247,6 +56670,12 @@ var TranscriptionReturnOptions = class TranscriptionReturnOptions {
 				case 9:
 					_instance.returnEndOfSpeechCandidate = _reader.readBool();
 					break;
+				case 10:
+					_instance.returnTurnDecisions = _reader.readBool();
+					break;
+				case 11:
+					_instance.returnProcessingMetrics = _reader.readBool();
+					break;
 				default: _reader.skipField();
 			}
 		}
@@ -56262,6 +56691,8 @@ var TranscriptionReturnOptions = class TranscriptionReturnOptions {
 		if (_instance.returnAlternativeWordsNr) _writer.writeInt32(7, _instance.returnAlternativeWordsNr);
 		if (_instance.returnWordTiming) _writer.writeBool(8, _instance.returnWordTiming);
 		if (_instance.returnEndOfSpeechCandidate) _writer.writeBool(9, _instance.returnEndOfSpeechCandidate);
+		if (_instance.returnTurnDecisions) _writer.writeBool(10, _instance.returnTurnDecisions);
+		if (_instance.returnProcessingMetrics) _writer.writeBool(11, _instance.returnProcessingMetrics);
 	}
 	constructor(_value) {
 		_value = _value || {};
@@ -56274,6 +56705,8 @@ var TranscriptionReturnOptions = class TranscriptionReturnOptions {
 		this.returnAlternativeWordsNr = _value.returnAlternativeWordsNr;
 		this.returnWordTiming = _value.returnWordTiming;
 		this.returnEndOfSpeechCandidate = _value.returnEndOfSpeechCandidate;
+		this.returnTurnDecisions = _value.returnTurnDecisions;
+		this.returnProcessingMetrics = _value.returnProcessingMetrics;
 		TranscriptionReturnOptions.refineValues(this);
 	}
 	get returnStartOfSpeech() {
@@ -56330,6 +56763,18 @@ var TranscriptionReturnOptions = class TranscriptionReturnOptions {
 	set returnEndOfSpeechCandidate(value) {
 		this._returnEndOfSpeechCandidate = value;
 	}
+	get returnTurnDecisions() {
+		return this._returnTurnDecisions;
+	}
+	set returnTurnDecisions(value) {
+		this._returnTurnDecisions = value;
+	}
+	get returnProcessingMetrics() {
+		return this._returnProcessingMetrics;
+	}
+	set returnProcessingMetrics(value) {
+		this._returnProcessingMetrics = value;
+	}
 	serializeBinary() {
 		const writer = new BinaryWriter();
 		TranscriptionReturnOptions.serializeBinaryToWriter(this, writer);
@@ -56345,7 +56790,9 @@ var TranscriptionReturnOptions = class TranscriptionReturnOptions {
 			returnAlternativeWords: this.returnAlternativeWords,
 			returnAlternativeWordsNr: this.returnAlternativeWordsNr,
 			returnWordTiming: this.returnWordTiming,
-			returnEndOfSpeechCandidate: this.returnEndOfSpeechCandidate
+			returnEndOfSpeechCandidate: this.returnEndOfSpeechCandidate,
+			returnTurnDecisions: this.returnTurnDecisions,
+			returnProcessingMetrics: this.returnProcessingMetrics
 		};
 	}
 	toJSON() {
@@ -56361,7 +56808,9 @@ var TranscriptionReturnOptions = class TranscriptionReturnOptions {
 			returnAlternativeWords: this.returnAlternativeWords,
 			returnAlternativeWordsNr: this.returnAlternativeWordsNr,
 			returnWordTiming: this.returnWordTiming,
-			returnEndOfSpeechCandidate: this.returnEndOfSpeechCandidate
+			returnEndOfSpeechCandidate: this.returnEndOfSpeechCandidate,
+			returnTurnDecisions: this.returnTurnDecisions,
+			returnProcessingMetrics: this.returnProcessingMetrics
 		};
 	}
 };
@@ -56609,6 +57058,7 @@ var Transcription = class Transcription {
 		_instance.confidenceScore = _instance.confidenceScore || 0;
 		_instance.words = _instance.words || [];
 		_instance.alternatives = _instance.alternatives || [];
+		_instance.detectedLanguage = _instance.detectedLanguage || "";
 	}
 	static deserializeBinaryFromReader(_instance, _reader) {
 		while (_reader.nextField()) {
@@ -56630,6 +57080,9 @@ var Transcription = class Transcription {
 					_reader.readMessage(messageInitializer4, TranscriptionAlternative.deserializeBinaryFromReader);
 					(_instance.alternatives = _instance.alternatives || []).push(messageInitializer4);
 					break;
+				case 20:
+					_instance.detectedLanguage = _reader.readString();
+					break;
 				default: _reader.skipField();
 			}
 		}
@@ -56640,6 +57093,7 @@ var Transcription = class Transcription {
 		if (_instance.confidenceScore) _writer.writeFloat(2, _instance.confidenceScore);
 		if (_instance.words && _instance.words.length) _writer.writeRepeatedMessage(3, _instance.words, WordDetail.serializeBinaryToWriter);
 		if (_instance.alternatives && _instance.alternatives.length) _writer.writeRepeatedMessage(4, _instance.alternatives, TranscriptionAlternative.serializeBinaryToWriter);
+		if (_instance.detectedLanguage) _writer.writeString(20, _instance.detectedLanguage);
 	}
 	constructor(_value) {
 		_value = _value || {};
@@ -56647,6 +57101,7 @@ var Transcription = class Transcription {
 		this.confidenceScore = _value.confidenceScore;
 		this.words = (_value.words || []).map((m) => new WordDetail(m));
 		this.alternatives = (_value.alternatives || []).map((m) => new TranscriptionAlternative(m));
+		this.detectedLanguage = _value.detectedLanguage;
 		Transcription.refineValues(this);
 	}
 	get transcription() {
@@ -56673,6 +57128,12 @@ var Transcription = class Transcription {
 	set alternatives(value) {
 		this._alternatives = value;
 	}
+	get detectedLanguage() {
+		return this._detectedLanguage;
+	}
+	set detectedLanguage(value) {
+		this._detectedLanguage = value;
+	}
 	serializeBinary() {
 		const writer = new BinaryWriter();
 		Transcription.serializeBinaryToWriter(this, writer);
@@ -56683,7 +57144,8 @@ var Transcription = class Transcription {
 			transcription: this.transcription,
 			confidenceScore: this.confidenceScore,
 			words: (this.words || []).map((m) => m.toObject()),
-			alternatives: (this.alternatives || []).map((m) => m.toObject())
+			alternatives: (this.alternatives || []).map((m) => m.toObject()),
+			detectedLanguage: this.detectedLanguage
 		};
 	}
 	toJSON() {
@@ -56694,7 +57156,8 @@ var Transcription = class Transcription {
 			transcription: this.transcription,
 			confidenceScore: this.confidenceScore,
 			words: (this.words || []).map((m) => m.toProtobufJSON(options)),
-			alternatives: (this.alternatives || []).map((m) => m.toProtobufJSON(options))
+			alternatives: (this.alternatives || []).map((m) => m.toProtobufJSON(options)),
+			detectedLanguage: this.detectedLanguage
 		};
 	}
 };
@@ -57089,6 +57552,8 @@ var TranscribeStreamResponse = class TranscribeStreamResponse {
 		_instance.utteranceStart = _instance.utteranceStart || false;
 		_instance.audioUuid = _instance.audioUuid || "";
 		_instance.endOfSpeechCandidate = _instance.endOfSpeechCandidate || false;
+		_instance.turnDecision = _instance.turnDecision || void 0;
+		_instance.processingMetrics = _instance.processingMetrics || void 0;
 	}
 	static deserializeBinaryFromReader(_instance, _reader) {
 		while (_reader.nextField()) {
@@ -57120,6 +57585,14 @@ var TranscribeStreamResponse = class TranscribeStreamResponse {
 				case 9:
 					_instance.endOfSpeechCandidate = _reader.readBool();
 					break;
+				case 10:
+					_instance.turnDecision = new TurnDecision();
+					_reader.readMessage(_instance.turnDecision, TurnDecision.deserializeBinaryFromReader);
+					break;
+				case 11:
+					_instance.processingMetrics = new ProcessingMetrics();
+					_reader.readMessage(_instance.processingMetrics, ProcessingMetrics.deserializeBinaryFromReader);
+					break;
 				case 8:
 					_instance.config = new TranscribeRequestConfig();
 					_reader.readMessage(_instance.config, TranscribeRequestConfig.deserializeBinaryFromReader);
@@ -57138,6 +57611,8 @@ var TranscribeStreamResponse = class TranscribeStreamResponse {
 		if (_instance.utteranceStart) _writer.writeBool(6, _instance.utteranceStart);
 		if (_instance.audioUuid) _writer.writeString(7, _instance.audioUuid);
 		if (_instance.endOfSpeechCandidate) _writer.writeBool(9, _instance.endOfSpeechCandidate);
+		if (_instance.turnDecision) _writer.writeMessage(10, _instance.turnDecision, TurnDecision.serializeBinaryToWriter);
+		if (_instance.processingMetrics) _writer.writeMessage(11, _instance.processingMetrics, ProcessingMetrics.serializeBinaryToWriter);
 		if (_instance.config) _writer.writeMessage(8, _instance.config, TranscribeRequestConfig.serializeBinaryToWriter);
 	}
 	constructor(_value) {
@@ -57151,6 +57626,8 @@ var TranscribeStreamResponse = class TranscribeStreamResponse {
 		this.utteranceStart = _value.utteranceStart;
 		this.audioUuid = _value.audioUuid;
 		this.endOfSpeechCandidate = _value.endOfSpeechCandidate;
+		this.turnDecision = _value.turnDecision ? new TurnDecision(_value.turnDecision) : void 0;
+		this.processingMetrics = _value.processingMetrics ? new ProcessingMetrics(_value.processingMetrics) : void 0;
 		this.config = _value.config ? new TranscribeRequestConfig(_value.config) : void 0;
 		TranscribeStreamResponse.refineValues(this);
 	}
@@ -57202,6 +57679,18 @@ var TranscribeStreamResponse = class TranscribeStreamResponse {
 	set endOfSpeechCandidate(value) {
 		this._endOfSpeechCandidate = value;
 	}
+	get turnDecision() {
+		return this._turnDecision;
+	}
+	set turnDecision(value) {
+		this._turnDecision = value;
+	}
+	get processingMetrics() {
+		return this._processingMetrics;
+	}
+	set processingMetrics(value) {
+		this._processingMetrics = value;
+	}
 	get config() {
 		return this._config;
 	}
@@ -57227,6 +57716,8 @@ var TranscribeStreamResponse = class TranscribeStreamResponse {
 			utteranceStart: this.utteranceStart,
 			audioUuid: this.audioUuid,
 			endOfSpeechCandidate: this.endOfSpeechCandidate,
+			turnDecision: this.turnDecision ? this.turnDecision.toObject() : void 0,
+			processingMetrics: this.processingMetrics ? this.processingMetrics.toObject() : void 0,
 			config: this.config ? this.config.toObject() : void 0
 		};
 	}
@@ -57243,6 +57734,8 @@ var TranscribeStreamResponse = class TranscribeStreamResponse {
 			utteranceStart: this.utteranceStart,
 			audioUuid: this.audioUuid,
 			endOfSpeechCandidate: this.endOfSpeechCandidate,
+			turnDecision: this.turnDecision ? this.turnDecision.toProtobufJSON(options) : null,
+			processingMetrics: this.processingMetrics ? this.processingMetrics.toProtobufJSON(options) : null,
 			config: this.config ? this.config.toProtobufJSON(options) : null
 		};
 	}
@@ -57253,6 +57746,141 @@ var TranscribeStreamResponse = class TranscribeStreamResponse {
 		OneofConfigCase[OneofConfigCase["config"] = 1] = "config";
 	})(TranscribeStreamResponse.OneofConfigCase || (TranscribeStreamResponse.OneofConfigCase = {}));
 })(TranscribeStreamResponse || (TranscribeStreamResponse = {}));
+var TurnDecision = class TurnDecision {
+	static {
+		this.id = "ondewo.s2t.TurnDecision";
+	}
+	static deserializeBinary(bytes) {
+		const instance = new TurnDecision();
+		TurnDecision.deserializeBinaryFromReader(instance, new BinaryReader(bytes));
+		return instance;
+	}
+	static refineValues(_instance) {
+		_instance.outcome = _instance.outcome || 0;
+		_instance.turnDetector = _instance.turnDetector || 0;
+		_instance.silenceSeconds = _instance.silenceSeconds || 0;
+	}
+	static deserializeBinaryFromReader(_instance, _reader) {
+		while (_reader.nextField()) {
+			if (_reader.isEndGroup()) break;
+			switch (_reader.getFieldNumber()) {
+				case 1:
+					_instance.outcome = _reader.readEnum();
+					break;
+				case 2:
+					_instance.turnDetector = _reader.readEnum();
+					break;
+				case 3:
+					_instance.endOfTurnProbability = _reader.readFloat();
+					break;
+				case 4:
+					_instance.endOfTurnProbabilityThreshold = _reader.readFloat();
+					break;
+				case 5:
+					_instance.silenceSeconds = _reader.readFloat();
+					break;
+				default: _reader.skipField();
+			}
+		}
+		TurnDecision.refineValues(_instance);
+	}
+	static serializeBinaryToWriter(_instance, _writer) {
+		if (_instance.outcome) _writer.writeEnum(1, _instance.outcome);
+		if (_instance.turnDetector) _writer.writeEnum(2, _instance.turnDetector);
+		if (_instance.endOfTurnProbability !== void 0 && _instance.endOfTurnProbability !== null) _writer.writeFloat(3, _instance.endOfTurnProbability);
+		if (_instance.endOfTurnProbabilityThreshold !== void 0 && _instance.endOfTurnProbabilityThreshold !== null) _writer.writeFloat(4, _instance.endOfTurnProbabilityThreshold);
+		if (_instance.silenceSeconds) _writer.writeFloat(5, _instance.silenceSeconds);
+	}
+	constructor(_value) {
+		_value = _value || {};
+		this.outcome = _value.outcome;
+		this.turnDetector = _value.turnDetector;
+		this.endOfTurnProbability = _value.endOfTurnProbability;
+		this.endOfTurnProbabilityThreshold = _value.endOfTurnProbabilityThreshold;
+		this.silenceSeconds = _value.silenceSeconds;
+		TurnDecision.refineValues(this);
+	}
+	get outcome() {
+		return this._outcome;
+	}
+	set outcome(value) {
+		this._outcome = value;
+	}
+	get turnDetector() {
+		return this._turnDetector;
+	}
+	set turnDetector(value) {
+		this._turnDetector = value;
+	}
+	get endOfTurnProbability() {
+		return this._endOfTurnProbability;
+	}
+	set endOfTurnProbability(value) {
+		this._endOfTurnProbability = value;
+	}
+	get endOfTurnProbabilityThreshold() {
+		return this._endOfTurnProbabilityThreshold;
+	}
+	set endOfTurnProbabilityThreshold(value) {
+		this._endOfTurnProbabilityThreshold = value;
+	}
+	get silenceSeconds() {
+		return this._silenceSeconds;
+	}
+	set silenceSeconds(value) {
+		this._silenceSeconds = value;
+	}
+	serializeBinary() {
+		const writer = new BinaryWriter();
+		TurnDecision.serializeBinaryToWriter(this, writer);
+		return writer.getResultBuffer();
+	}
+	toObject() {
+		return {
+			outcome: this.outcome,
+			turnDetector: this.turnDetector,
+			endOfTurnProbability: this.endOfTurnProbability,
+			endOfTurnProbabilityThreshold: this.endOfTurnProbabilityThreshold,
+			silenceSeconds: this.silenceSeconds
+		};
+	}
+	toJSON() {
+		return this.toObject();
+	}
+	toProtobufJSON(options) {
+		return {
+			outcome: TurnDecision.Outcome[this.outcome === null || this.outcome === void 0 ? 0 : this.outcome],
+			turnDetector: TurnDecision.TurnDetector[this.turnDetector === null || this.turnDetector === void 0 ? 0 : this.turnDetector],
+			endOfTurnProbability: this.endOfTurnProbability,
+			endOfTurnProbabilityThreshold: this.endOfTurnProbabilityThreshold,
+			silenceSeconds: this.silenceSeconds
+		};
+	}
+};
+(function(TurnDecision) {
+	(function(Outcome) {
+		Outcome[Outcome["OUTCOME_UNSPECIFIED"] = 0] = "OUTCOME_UNSPECIFIED";
+		Outcome[Outcome["OUTCOME_NOT_FINISHED"] = 1] = "OUTCOME_NOT_FINISHED";
+		Outcome[Outcome["OUTCOME_NO_VERDICT"] = 2] = "OUTCOME_NO_VERDICT";
+		Outcome[Outcome["OUTCOME_DICTATION_GUARD"] = 3] = "OUTCOME_DICTATION_GUARD";
+		Outcome[Outcome["OUTCOME_HOLD_UNCERTAIN"] = 4] = "OUTCOME_HOLD_UNCERTAIN";
+		Outcome[Outcome["OUTCOME_HOLD_MIN_DELAY"] = 5] = "OUTCOME_HOLD_MIN_DELAY";
+		Outcome[Outcome["OUTCOME_FINISHED"] = 6] = "OUTCOME_FINISHED";
+		Outcome[Outcome["OUTCOME_HOLD_ELAPSED"] = 7] = "OUTCOME_HOLD_ELAPSED";
+		Outcome[Outcome["OUTCOME_SILENCE_LIMIT"] = 8] = "OUTCOME_SILENCE_LIMIT";
+		Outcome[Outcome["OUTCOME_END_OF_SPEECH"] = 9] = "OUTCOME_END_OF_SPEECH";
+		Outcome[Outcome["OUTCOME_MAX_UTTERANCE_DURATION"] = 10] = "OUTCOME_MAX_UTTERANCE_DURATION";
+		Outcome[Outcome["OUTCOME_END_OF_STREAM"] = 11] = "OUTCOME_END_OF_STREAM";
+	})(TurnDecision.Outcome || (TurnDecision.Outcome = {}));
+	(function(TurnDetector) {
+		TurnDetector[TurnDetector["TURN_DETECTOR_UNSPECIFIED"] = 0] = "TURN_DETECTOR_UNSPECIFIED";
+		TurnDetector[TurnDetector["TURN_DETECTOR_CHAT_LLM"] = 1] = "TURN_DETECTOR_CHAT_LLM";
+		TurnDetector[TurnDetector["TURN_DETECTOR_END_OF_UTTERANCE_LLM"] = 2] = "TURN_DETECTOR_END_OF_UTTERANCE_LLM";
+		TurnDetector[TurnDetector["TURN_DETECTOR_ONDEWO_DE"] = 3] = "TURN_DETECTOR_ONDEWO_DE";
+		TurnDetector[TurnDetector["TURN_DETECTOR_ONDEWO_DE_FUSION"] = 4] = "TURN_DETECTOR_ONDEWO_DE_FUSION";
+		TurnDetector[TurnDetector["TURN_DETECTOR_PIPECAT_SMART_TURN"] = 5] = "TURN_DETECTOR_PIPECAT_SMART_TURN";
+	})(TurnDecision.TurnDetector || (TurnDecision.TurnDetector = {}));
+})(TurnDecision || (TurnDecision = {}));
 var TranscribeFileRequest = class TranscribeFileRequest {
 	static {
 		this.id = "ondewo.s2t.TranscribeFileRequest";
@@ -57338,6 +57966,7 @@ var TranscribeFileResponse = class TranscribeFileResponse {
 		_instance.transcriptions = _instance.transcriptions || [];
 		_instance.time = _instance.time || 0;
 		_instance.audioUuid = _instance.audioUuid || "";
+		_instance.processingMetrics = _instance.processingMetrics || void 0;
 	}
 	static deserializeBinaryFromReader(_instance, _reader) {
 		while (_reader.nextField()) {
@@ -57354,6 +57983,10 @@ var TranscribeFileResponse = class TranscribeFileResponse {
 				case 3:
 					_instance.audioUuid = _reader.readString();
 					break;
+				case 4:
+					_instance.processingMetrics = new ProcessingMetrics();
+					_reader.readMessage(_instance.processingMetrics, ProcessingMetrics.deserializeBinaryFromReader);
+					break;
 				default: _reader.skipField();
 			}
 		}
@@ -57363,12 +57996,14 @@ var TranscribeFileResponse = class TranscribeFileResponse {
 		if (_instance.transcriptions && _instance.transcriptions.length) _writer.writeRepeatedMessage(1, _instance.transcriptions, Transcription.serializeBinaryToWriter);
 		if (_instance.time) _writer.writeFloat(2, _instance.time);
 		if (_instance.audioUuid) _writer.writeString(3, _instance.audioUuid);
+		if (_instance.processingMetrics) _writer.writeMessage(4, _instance.processingMetrics, ProcessingMetrics.serializeBinaryToWriter);
 	}
 	constructor(_value) {
 		_value = _value || {};
 		this.transcriptions = (_value.transcriptions || []).map((m) => new Transcription(m));
 		this.time = _value.time;
 		this.audioUuid = _value.audioUuid;
+		this.processingMetrics = _value.processingMetrics ? new ProcessingMetrics(_value.processingMetrics) : void 0;
 		TranscribeFileResponse.refineValues(this);
 	}
 	get transcriptions() {
@@ -57389,6 +58024,12 @@ var TranscribeFileResponse = class TranscribeFileResponse {
 	set audioUuid(value) {
 		this._audioUuid = value;
 	}
+	get processingMetrics() {
+		return this._processingMetrics;
+	}
+	set processingMetrics(value) {
+		this._processingMetrics = value;
+	}
 	serializeBinary() {
 		const writer = new BinaryWriter();
 		TranscribeFileResponse.serializeBinaryToWriter(this, writer);
@@ -57398,7 +58039,8 @@ var TranscribeFileResponse = class TranscribeFileResponse {
 		return {
 			transcriptions: (this.transcriptions || []).map((m) => m.toObject()),
 			time: this.time,
-			audioUuid: this.audioUuid
+			audioUuid: this.audioUuid,
+			processingMetrics: this.processingMetrics ? this.processingMetrics.toObject() : void 0
 		};
 	}
 	toJSON() {
@@ -57408,10 +58050,373 @@ var TranscribeFileResponse = class TranscribeFileResponse {
 		return {
 			transcriptions: (this.transcriptions || []).map((m) => m.toProtobufJSON(options)),
 			time: this.time,
-			audioUuid: this.audioUuid
+			audioUuid: this.audioUuid,
+			processingMetrics: this.processingMetrics ? this.processingMetrics.toProtobufJSON(options) : null
 		};
 	}
 };
+var ProcessingMetrics = class ProcessingMetrics {
+	static {
+		this.id = "ondewo.s2t.ProcessingMetrics";
+	}
+	static deserializeBinary(bytes) {
+		const instance = new ProcessingMetrics();
+		ProcessingMetrics.deserializeBinaryFromReader(instance, new BinaryReader(bytes));
+		return instance;
+	}
+	static refineValues(_instance) {
+		_instance.steps = _instance.steps || [];
+		_instance.droppedSteps = _instance.droppedSteps || 0;
+		_instance.audioReceivedSeconds = _instance.audioReceivedSeconds || 0;
+		_instance.elapsedSeconds = _instance.elapsedSeconds || 0;
+	}
+	static deserializeBinaryFromReader(_instance, _reader) {
+		while (_reader.nextField()) {
+			if (_reader.isEndGroup()) break;
+			switch (_reader.getFieldNumber()) {
+				case 1:
+					const messageInitializer1 = new ProcessingStep();
+					_reader.readMessage(messageInitializer1, ProcessingStep.deserializeBinaryFromReader);
+					(_instance.steps = _instance.steps || []).push(messageInitializer1);
+					break;
+				case 2:
+					_instance.droppedSteps = _reader.readInt32();
+					break;
+				case 3:
+					_instance.audioReceivedSeconds = _reader.readDouble();
+					break;
+				case 4:
+					_instance.elapsedSeconds = _reader.readDouble();
+					break;
+				default: _reader.skipField();
+			}
+		}
+		ProcessingMetrics.refineValues(_instance);
+	}
+	static serializeBinaryToWriter(_instance, _writer) {
+		if (_instance.steps && _instance.steps.length) _writer.writeRepeatedMessage(1, _instance.steps, ProcessingStep.serializeBinaryToWriter);
+		if (_instance.droppedSteps) _writer.writeInt32(2, _instance.droppedSteps);
+		if (_instance.audioReceivedSeconds) _writer.writeDouble(3, _instance.audioReceivedSeconds);
+		if (_instance.elapsedSeconds) _writer.writeDouble(4, _instance.elapsedSeconds);
+	}
+	constructor(_value) {
+		_value = _value || {};
+		this.steps = (_value.steps || []).map((m) => new ProcessingStep(m));
+		this.droppedSteps = _value.droppedSteps;
+		this.audioReceivedSeconds = _value.audioReceivedSeconds;
+		this.elapsedSeconds = _value.elapsedSeconds;
+		ProcessingMetrics.refineValues(this);
+	}
+	get steps() {
+		return this._steps;
+	}
+	set steps(value) {
+		this._steps = value;
+	}
+	get droppedSteps() {
+		return this._droppedSteps;
+	}
+	set droppedSteps(value) {
+		this._droppedSteps = value;
+	}
+	get audioReceivedSeconds() {
+		return this._audioReceivedSeconds;
+	}
+	set audioReceivedSeconds(value) {
+		this._audioReceivedSeconds = value;
+	}
+	get elapsedSeconds() {
+		return this._elapsedSeconds;
+	}
+	set elapsedSeconds(value) {
+		this._elapsedSeconds = value;
+	}
+	serializeBinary() {
+		const writer = new BinaryWriter();
+		ProcessingMetrics.serializeBinaryToWriter(this, writer);
+		return writer.getResultBuffer();
+	}
+	toObject() {
+		return {
+			steps: (this.steps || []).map((m) => m.toObject()),
+			droppedSteps: this.droppedSteps,
+			audioReceivedSeconds: this.audioReceivedSeconds,
+			elapsedSeconds: this.elapsedSeconds
+		};
+	}
+	toJSON() {
+		return this.toObject();
+	}
+	toProtobufJSON(options) {
+		return {
+			steps: (this.steps || []).map((m) => m.toProtobufJSON(options)),
+			droppedSteps: this.droppedSteps,
+			audioReceivedSeconds: this.audioReceivedSeconds,
+			elapsedSeconds: this.elapsedSeconds
+		};
+	}
+};
+var ProcessingStep = class ProcessingStep {
+	static {
+		this.id = "ondewo.s2t.ProcessingStep";
+	}
+	static deserializeBinary(bytes) {
+		const instance = new ProcessingStep();
+		ProcessingStep.deserializeBinaryFromReader(instance, new BinaryReader(bytes));
+		return instance;
+	}
+	static refineValues(_instance) {
+		_instance.component = _instance.component || "";
+		_instance.step = _instance.step || "";
+		_instance.streamTimeSeconds = _instance.streamTimeSeconds || 0;
+		_instance.startSeconds = _instance.startSeconds || 0;
+		_instance.durationMs = _instance.durationMs || 0;
+		_instance.decision = _instance.decision || "";
+		_instance.details = _instance.details || {};
+	}
+	static deserializeBinaryFromReader(_instance, _reader) {
+		while (_reader.nextField()) {
+			if (_reader.isEndGroup()) break;
+			switch (_reader.getFieldNumber()) {
+				case 1:
+					_instance.component = _reader.readString();
+					break;
+				case 2:
+					_instance.step = _reader.readString();
+					break;
+				case 3:
+					_instance.streamTimeSeconds = _reader.readDouble();
+					break;
+				case 4:
+					_instance.startSeconds = _reader.readDouble();
+					break;
+				case 5:
+					_instance.durationMs = _reader.readDouble();
+					break;
+				case 6:
+					_instance.score = _reader.readDouble();
+					break;
+				case 7:
+					_instance.threshold = _reader.readDouble();
+					break;
+				case 8:
+					_instance.decision = _reader.readString();
+					break;
+				case 9:
+					const msg_9 = {};
+					_reader.readMessage(msg_9, ProcessingStep.DetailsEntry.deserializeBinaryFromReader);
+					_instance.details = _instance.details || {};
+					_instance.details[msg_9.key] = msg_9.value;
+					break;
+				default: _reader.skipField();
+			}
+		}
+		ProcessingStep.refineValues(_instance);
+	}
+	static serializeBinaryToWriter(_instance, _writer) {
+		if (_instance.component) _writer.writeString(1, _instance.component);
+		if (_instance.step) _writer.writeString(2, _instance.step);
+		if (_instance.streamTimeSeconds) _writer.writeDouble(3, _instance.streamTimeSeconds);
+		if (_instance.startSeconds) _writer.writeDouble(4, _instance.startSeconds);
+		if (_instance.durationMs) _writer.writeDouble(5, _instance.durationMs);
+		if (_instance.score !== void 0 && _instance.score !== null) _writer.writeDouble(6, _instance.score);
+		if (_instance.threshold !== void 0 && _instance.threshold !== null) _writer.writeDouble(7, _instance.threshold);
+		if (_instance.decision) _writer.writeString(8, _instance.decision);
+		if (!!_instance.details) {
+			const keys_9 = Object.keys(_instance.details);
+			if (keys_9.length) {
+				const repeated_9 = keys_9.map((key) => ({
+					key,
+					value: _instance.details[key]
+				})).reduce((r, v) => [...r, v], []);
+				_writer.writeRepeatedMessage(9, repeated_9, ProcessingStep.DetailsEntry.serializeBinaryToWriter);
+			}
+		}
+	}
+	constructor(_value) {
+		_value = _value || {};
+		this.component = _value.component;
+		this.step = _value.step;
+		this.streamTimeSeconds = _value.streamTimeSeconds;
+		this.startSeconds = _value.startSeconds;
+		this.durationMs = _value.durationMs;
+		this.score = _value.score;
+		this.threshold = _value.threshold;
+		this.decision = _value.decision;
+		this.details = _value.details ? Object.keys(_value.details).reduce((r, k) => ({
+			...r,
+			[k]: _value.details[k]
+		}), {}) : {}, ProcessingStep.refineValues(this);
+	}
+	get component() {
+		return this._component;
+	}
+	set component(value) {
+		this._component = value;
+	}
+	get step() {
+		return this._step;
+	}
+	set step(value) {
+		this._step = value;
+	}
+	get streamTimeSeconds() {
+		return this._streamTimeSeconds;
+	}
+	set streamTimeSeconds(value) {
+		this._streamTimeSeconds = value;
+	}
+	get startSeconds() {
+		return this._startSeconds;
+	}
+	set startSeconds(value) {
+		this._startSeconds = value;
+	}
+	get durationMs() {
+		return this._durationMs;
+	}
+	set durationMs(value) {
+		this._durationMs = value;
+	}
+	get score() {
+		return this._score;
+	}
+	set score(value) {
+		this._score = value;
+	}
+	get threshold() {
+		return this._threshold;
+	}
+	set threshold(value) {
+		this._threshold = value;
+	}
+	get decision() {
+		return this._decision;
+	}
+	set decision(value) {
+		this._decision = value;
+	}
+	get details() {
+		return this._details;
+	}
+	set details(value) {
+		this._details = value;
+	}
+	serializeBinary() {
+		const writer = new BinaryWriter();
+		ProcessingStep.serializeBinaryToWriter(this, writer);
+		return writer.getResultBuffer();
+	}
+	toObject() {
+		return {
+			component: this.component,
+			step: this.step,
+			streamTimeSeconds: this.streamTimeSeconds,
+			startSeconds: this.startSeconds,
+			durationMs: this.durationMs,
+			score: this.score,
+			threshold: this.threshold,
+			decision: this.decision,
+			details: this.details ? Object.keys(this.details).reduce((r, k) => ({
+				...r,
+				[k]: this.details[k]
+			}), {}) : {}
+		};
+	}
+	toJSON() {
+		return this.toObject();
+	}
+	toProtobufJSON(options) {
+		return {
+			component: this.component,
+			step: this.step,
+			streamTimeSeconds: this.streamTimeSeconds,
+			startSeconds: this.startSeconds,
+			durationMs: this.durationMs,
+			score: this.score,
+			threshold: this.threshold,
+			decision: this.decision,
+			details: this.details ? Object.keys(this.details).reduce((r, k) => ({
+				...r,
+				[k]: this.details[k]
+			}), {}) : {}
+		};
+	}
+};
+(function(ProcessingStep) {
+	class DetailsEntry {
+		static {
+			this.id = "ondewo.s2t.ProcessingStep.DetailsEntry";
+		}
+		static deserializeBinary(bytes) {
+			const instance = new DetailsEntry();
+			DetailsEntry.deserializeBinaryFromReader(instance, new BinaryReader(bytes));
+			return instance;
+		}
+		static refineValues(_instance) {
+			_instance.key = _instance.key || "";
+			_instance.value = _instance.value || "";
+		}
+		static deserializeBinaryFromReader(_instance, _reader) {
+			while (_reader.nextField()) {
+				if (_reader.isEndGroup()) break;
+				switch (_reader.getFieldNumber()) {
+					case 1:
+						_instance.key = _reader.readString();
+						break;
+					case 2:
+						_instance.value = _reader.readString();
+						break;
+					default: _reader.skipField();
+				}
+			}
+			DetailsEntry.refineValues(_instance);
+		}
+		static serializeBinaryToWriter(_instance, _writer) {
+			if (_instance.key) _writer.writeString(1, _instance.key);
+			if (_instance.value) _writer.writeString(2, _instance.value);
+		}
+		constructor(_value) {
+			_value = _value || {};
+			this.key = _value.key;
+			this.value = _value.value;
+			DetailsEntry.refineValues(this);
+		}
+		get key() {
+			return this._key;
+		}
+		set key(value) {
+			this._key = value;
+		}
+		get value() {
+			return this._value;
+		}
+		set value(value) {
+			this._value = value;
+		}
+		serializeBinary() {
+			const writer = new BinaryWriter();
+			DetailsEntry.serializeBinaryToWriter(this, writer);
+			return writer.getResultBuffer();
+		}
+		toObject() {
+			return {
+				key: this.key,
+				value: this.value
+			};
+		}
+		toJSON() {
+			return this.toObject();
+		}
+		toProtobufJSON(options) {
+			return {
+				key: this.key,
+				value: this.value
+			};
+		}
+	}
+	ProcessingStep.DetailsEntry = DetailsEntry;
+})(ProcessingStep || (ProcessingStep = {}));
 var S2tPipelineId = class S2tPipelineId {
 	static {
 		this.id = "ondewo.s2t.S2tPipelineId";
@@ -58287,6 +59292,7 @@ var AcousticModels = class AcousticModels {
 		_instance.s2tCloudServiceGoogle = _instance.s2tCloudServiceGoogle || void 0;
 		_instance.s2tCloudServiceMicrosoft = _instance.s2tCloudServiceMicrosoft || void 0;
 		_instance.parakeet = _instance.parakeet || void 0;
+		_instance.nemotronStreaming = _instance.nemotronStreaming || void 0;
 	}
 	static deserializeBinaryFromReader(_instance, _reader) {
 		while (_reader.nextField()) {
@@ -58331,6 +59337,10 @@ var AcousticModels = class AcousticModels {
 					_instance.parakeet = new Parakeet();
 					_reader.readMessage(_instance.parakeet, Parakeet.deserializeBinaryFromReader);
 					break;
+				case 11:
+					_instance.nemotronStreaming = new NemotronStreaming();
+					_reader.readMessage(_instance.nemotronStreaming, NemotronStreaming.deserializeBinaryFromReader);
+					break;
 				default: _reader.skipField();
 			}
 		}
@@ -58347,6 +59357,7 @@ var AcousticModels = class AcousticModels {
 		if (_instance.s2tCloudServiceGoogle) _writer.writeMessage(8, _instance.s2tCloudServiceGoogle, S2tCloudServiceGoogle.serializeBinaryToWriter);
 		if (_instance.s2tCloudServiceMicrosoft) _writer.writeMessage(9, _instance.s2tCloudServiceMicrosoft, S2tCloudServiceMicrosoft.serializeBinaryToWriter);
 		if (_instance.parakeet) _writer.writeMessage(10, _instance.parakeet, Parakeet.serializeBinaryToWriter);
+		if (_instance.nemotronStreaming) _writer.writeMessage(11, _instance.nemotronStreaming, NemotronStreaming.serializeBinaryToWriter);
 	}
 	constructor(_value) {
 		_value = _value || {};
@@ -58360,6 +59371,7 @@ var AcousticModels = class AcousticModels {
 		this.s2tCloudServiceGoogle = _value.s2tCloudServiceGoogle ? new S2tCloudServiceGoogle(_value.s2tCloudServiceGoogle) : void 0;
 		this.s2tCloudServiceMicrosoft = _value.s2tCloudServiceMicrosoft ? new S2tCloudServiceMicrosoft(_value.s2tCloudServiceMicrosoft) : void 0;
 		this.parakeet = _value.parakeet ? new Parakeet(_value.parakeet) : void 0;
+		this.nemotronStreaming = _value.nemotronStreaming ? new NemotronStreaming(_value.nemotronStreaming) : void 0;
 		AcousticModels.refineValues(this);
 	}
 	get type() {
@@ -58422,6 +59434,12 @@ var AcousticModels = class AcousticModels {
 	set parakeet(value) {
 		this._parakeet = value;
 	}
+	get nemotronStreaming() {
+		return this._nemotronStreaming;
+	}
+	set nemotronStreaming(value) {
+		this._nemotronStreaming = value;
+	}
 	serializeBinary() {
 		const writer = new BinaryWriter();
 		AcousticModels.serializeBinaryToWriter(this, writer);
@@ -58438,7 +59456,8 @@ var AcousticModels = class AcousticModels {
 			s2tCloudServiceDeepgram: this.s2tCloudServiceDeepgram ? this.s2tCloudServiceDeepgram.toObject() : void 0,
 			s2tCloudServiceGoogle: this.s2tCloudServiceGoogle ? this.s2tCloudServiceGoogle.toObject() : void 0,
 			s2tCloudServiceMicrosoft: this.s2tCloudServiceMicrosoft ? this.s2tCloudServiceMicrosoft.toObject() : void 0,
-			parakeet: this.parakeet ? this.parakeet.toObject() : void 0
+			parakeet: this.parakeet ? this.parakeet.toObject() : void 0,
+			nemotronStreaming: this.nemotronStreaming ? this.nemotronStreaming.toObject() : void 0
 		};
 	}
 	toJSON() {
@@ -58455,7 +59474,8 @@ var AcousticModels = class AcousticModels {
 			s2tCloudServiceDeepgram: this.s2tCloudServiceDeepgram ? this.s2tCloudServiceDeepgram.toProtobufJSON(options) : null,
 			s2tCloudServiceGoogle: this.s2tCloudServiceGoogle ? this.s2tCloudServiceGoogle.toProtobufJSON(options) : null,
 			s2tCloudServiceMicrosoft: this.s2tCloudServiceMicrosoft ? this.s2tCloudServiceMicrosoft.toProtobufJSON(options) : null,
-			parakeet: this.parakeet ? this.parakeet.toProtobufJSON(options) : null
+			parakeet: this.parakeet ? this.parakeet.toProtobufJSON(options) : null,
+			nemotronStreaming: this.nemotronStreaming ? this.nemotronStreaming.toProtobufJSON(options) : null
 		};
 	}
 };
@@ -59515,6 +60535,223 @@ var Parakeet = class Parakeet {
 			checkStatusTimeout: this.checkStatusTimeout,
 			tritonServerHost: this.tritonServerHost,
 			tritonServerPort: this.tritonServerPort
+		};
+	}
+};
+var NemotronStreaming = class NemotronStreaming {
+	static {
+		this.id = "ondewo.s2t.NemotronStreaming";
+	}
+	static deserializeBinary(bytes) {
+		const instance = new NemotronStreaming();
+		NemotronStreaming.deserializeBinaryFromReader(instance, new BinaryReader(bytes));
+		return instance;
+	}
+	static refineValues(_instance) {
+		_instance.tritonModelName = _instance.tritonModelName || "";
+		_instance.offlineTritonModelName = _instance.offlineTritonModelName || "";
+		_instance.tritonServerHost = _instance.tritonServerHost || "";
+		_instance.finalFromOffline = _instance.finalFromOffline || false;
+		_instance.applyTranscribeNotFinalPeriod = _instance.applyTranscribeNotFinalPeriod || false;
+	}
+	static deserializeBinaryFromReader(_instance, _reader) {
+		while (_reader.nextField()) {
+			if (_reader.isEndGroup()) break;
+			switch (_reader.getFieldNumber()) {
+				case 1:
+					_instance.tritonModelName = _reader.readString();
+					break;
+				case 2:
+					_instance.tritonModelVersion = _reader.readString();
+					break;
+				case 3:
+					_instance.offlineTritonModelName = _reader.readString();
+					break;
+				case 4:
+					_instance.offlineTritonModelVersion = _reader.readString();
+					break;
+				case 5:
+					_instance.checkStatusTimeout = _reader.readInt64String();
+					break;
+				case 6:
+					_instance.tritonServerHost = _reader.readString();
+					break;
+				case 7:
+					_instance.tritonServerPort = _reader.readInt64String();
+					break;
+				case 8:
+					_instance.language = _reader.readString();
+					break;
+				case 9:
+					_instance.lookahead = _reader.readInt64String();
+					break;
+				case 10:
+					_instance.wordTiming = _reader.readString();
+					break;
+				case 11:
+					_instance.finalFromOffline = _reader.readBool();
+					break;
+				case 12:
+					_instance.applyTranscribeNotFinalPeriod = _reader.readBool();
+					break;
+				case 13:
+					_instance.requestTimeoutSeconds = _reader.readFloat();
+					break;
+				default: _reader.skipField();
+			}
+		}
+		NemotronStreaming.refineValues(_instance);
+	}
+	static serializeBinaryToWriter(_instance, _writer) {
+		if (_instance.tritonModelName) _writer.writeString(1, _instance.tritonModelName);
+		if (_instance.tritonModelVersion !== void 0 && _instance.tritonModelVersion !== null) _writer.writeString(2, _instance.tritonModelVersion);
+		if (_instance.offlineTritonModelName) _writer.writeString(3, _instance.offlineTritonModelName);
+		if (_instance.offlineTritonModelVersion !== void 0 && _instance.offlineTritonModelVersion !== null) _writer.writeString(4, _instance.offlineTritonModelVersion);
+		if (_instance.checkStatusTimeout !== void 0 && _instance.checkStatusTimeout !== null) _writer.writeInt64String(5, _instance.checkStatusTimeout);
+		if (_instance.tritonServerHost) _writer.writeString(6, _instance.tritonServerHost);
+		if (_instance.tritonServerPort !== void 0 && _instance.tritonServerPort !== null) _writer.writeInt64String(7, _instance.tritonServerPort);
+		if (_instance.language !== void 0 && _instance.language !== null) _writer.writeString(8, _instance.language);
+		if (_instance.lookahead !== void 0 && _instance.lookahead !== null) _writer.writeInt64String(9, _instance.lookahead);
+		if (_instance.wordTiming !== void 0 && _instance.wordTiming !== null) _writer.writeString(10, _instance.wordTiming);
+		if (_instance.finalFromOffline) _writer.writeBool(11, _instance.finalFromOffline);
+		if (_instance.applyTranscribeNotFinalPeriod) _writer.writeBool(12, _instance.applyTranscribeNotFinalPeriod);
+		if (_instance.requestTimeoutSeconds !== void 0 && _instance.requestTimeoutSeconds !== null) _writer.writeFloat(13, _instance.requestTimeoutSeconds);
+	}
+	constructor(_value) {
+		_value = _value || {};
+		this.tritonModelName = _value.tritonModelName;
+		this.tritonModelVersion = _value.tritonModelVersion;
+		this.offlineTritonModelName = _value.offlineTritonModelName;
+		this.offlineTritonModelVersion = _value.offlineTritonModelVersion;
+		this.checkStatusTimeout = _value.checkStatusTimeout;
+		this.tritonServerHost = _value.tritonServerHost;
+		this.tritonServerPort = _value.tritonServerPort;
+		this.language = _value.language;
+		this.lookahead = _value.lookahead;
+		this.wordTiming = _value.wordTiming;
+		this.finalFromOffline = _value.finalFromOffline;
+		this.applyTranscribeNotFinalPeriod = _value.applyTranscribeNotFinalPeriod;
+		this.requestTimeoutSeconds = _value.requestTimeoutSeconds;
+		NemotronStreaming.refineValues(this);
+	}
+	get tritonModelName() {
+		return this._tritonModelName;
+	}
+	set tritonModelName(value) {
+		this._tritonModelName = value;
+	}
+	get tritonModelVersion() {
+		return this._tritonModelVersion;
+	}
+	set tritonModelVersion(value) {
+		this._tritonModelVersion = value;
+	}
+	get offlineTritonModelName() {
+		return this._offlineTritonModelName;
+	}
+	set offlineTritonModelName(value) {
+		this._offlineTritonModelName = value;
+	}
+	get offlineTritonModelVersion() {
+		return this._offlineTritonModelVersion;
+	}
+	set offlineTritonModelVersion(value) {
+		this._offlineTritonModelVersion = value;
+	}
+	get checkStatusTimeout() {
+		return this._checkStatusTimeout;
+	}
+	set checkStatusTimeout(value) {
+		this._checkStatusTimeout = value;
+	}
+	get tritonServerHost() {
+		return this._tritonServerHost;
+	}
+	set tritonServerHost(value) {
+		this._tritonServerHost = value;
+	}
+	get tritonServerPort() {
+		return this._tritonServerPort;
+	}
+	set tritonServerPort(value) {
+		this._tritonServerPort = value;
+	}
+	get language() {
+		return this._language;
+	}
+	set language(value) {
+		this._language = value;
+	}
+	get lookahead() {
+		return this._lookahead;
+	}
+	set lookahead(value) {
+		this._lookahead = value;
+	}
+	get wordTiming() {
+		return this._wordTiming;
+	}
+	set wordTiming(value) {
+		this._wordTiming = value;
+	}
+	get finalFromOffline() {
+		return this._finalFromOffline;
+	}
+	set finalFromOffline(value) {
+		this._finalFromOffline = value;
+	}
+	get applyTranscribeNotFinalPeriod() {
+		return this._applyTranscribeNotFinalPeriod;
+	}
+	set applyTranscribeNotFinalPeriod(value) {
+		this._applyTranscribeNotFinalPeriod = value;
+	}
+	get requestTimeoutSeconds() {
+		return this._requestTimeoutSeconds;
+	}
+	set requestTimeoutSeconds(value) {
+		this._requestTimeoutSeconds = value;
+	}
+	serializeBinary() {
+		const writer = new BinaryWriter();
+		NemotronStreaming.serializeBinaryToWriter(this, writer);
+		return writer.getResultBuffer();
+	}
+	toObject() {
+		return {
+			tritonModelName: this.tritonModelName,
+			tritonModelVersion: this.tritonModelVersion,
+			offlineTritonModelName: this.offlineTritonModelName,
+			offlineTritonModelVersion: this.offlineTritonModelVersion,
+			checkStatusTimeout: this.checkStatusTimeout,
+			tritonServerHost: this.tritonServerHost,
+			tritonServerPort: this.tritonServerPort,
+			language: this.language,
+			lookahead: this.lookahead,
+			wordTiming: this.wordTiming,
+			finalFromOffline: this.finalFromOffline,
+			applyTranscribeNotFinalPeriod: this.applyTranscribeNotFinalPeriod,
+			requestTimeoutSeconds: this.requestTimeoutSeconds
+		};
+	}
+	toJSON() {
+		return this.toObject();
+	}
+	toProtobufJSON(options) {
+		return {
+			tritonModelName: this.tritonModelName,
+			tritonModelVersion: this.tritonModelVersion,
+			offlineTritonModelName: this.offlineTritonModelName,
+			offlineTritonModelVersion: this.offlineTritonModelVersion,
+			checkStatusTimeout: this.checkStatusTimeout,
+			tritonServerHost: this.tritonServerHost,
+			tritonServerPort: this.tritonServerPort,
+			language: this.language,
+			lookahead: this.lookahead,
+			wordTiming: this.wordTiming,
+			finalFromOffline: this.finalFromOffline,
+			applyTranscribeNotFinalPeriod: this.applyTranscribeNotFinalPeriod,
+			requestTimeoutSeconds: this.requestTimeoutSeconds
 		};
 	}
 };
@@ -66264,7 +67501,7 @@ var ConversationsClient = class ConversationsClient {
 	static {
 		this.ɵfac = i0.ɵɵngDeclareFactory({
 			minVersion: "12.0.0",
-			version: "22.3.0",
+			version: "22.3.3",
 			ngImport: i0,
 			type: ConversationsClient,
 			deps: [
@@ -66273,7 +67510,7 @@ var ConversationsClient = class ConversationsClient {
 					optional: true
 				},
 				{ token: GRPC_CLIENT_FACTORY },
-				{ token: i1.GrpcHandler }
+				{ token: GrpcHandler }
 			],
 			target: i0.ɵɵFactoryTarget.Injectable
 		});
@@ -66281,7 +67518,7 @@ var ConversationsClient = class ConversationsClient {
 	static {
 		this.ɵprov = i0.ɵɵngDeclareInjectable({
 			minVersion: "12.0.0",
-			version: "22.3.0",
+			version: "22.3.3",
 			ngImport: i0,
 			type: ConversationsClient,
 			providedIn: "any"
@@ -66290,7 +67527,7 @@ var ConversationsClient = class ConversationsClient {
 };
 i0.ɵɵngDeclareClassMetadata({
 	minVersion: "12.0.0",
-	version: "22.3.0",
+	version: "22.3.3",
 	ngImport: i0,
 	type: ConversationsClient,
 	decorators: [{
@@ -66312,7 +67549,7 @@ i0.ɵɵngDeclareClassMetadata({
 				args: [GRPC_CLIENT_FACTORY]
 			}]
 		},
-		{ type: i1.GrpcHandler }
+		{ type: GrpcHandler }
 	]
 });
 var DefaultProjectRole;
@@ -70369,6 +71606,7 @@ var CreateAgentRequest = class CreateAgentRequest {
 	static refineValues(_instance) {
 		_instance.agent = _instance.agent || void 0;
 		_instance.agentView = _instance.agentView || 0;
+		_instance.skipSystemEntities = _instance.skipSystemEntities || false;
 	}
 	static deserializeBinaryFromReader(_instance, _reader) {
 		while (_reader.nextField()) {
@@ -70381,6 +71619,9 @@ var CreateAgentRequest = class CreateAgentRequest {
 				case 2:
 					_instance.agentView = _reader.readEnum();
 					break;
+				case 3:
+					_instance.skipSystemEntities = _reader.readBool();
+					break;
 				default: _reader.skipField();
 			}
 		}
@@ -70389,11 +71630,13 @@ var CreateAgentRequest = class CreateAgentRequest {
 	static serializeBinaryToWriter(_instance, _writer) {
 		if (_instance.agent) _writer.writeMessage(1, _instance.agent, Agent.serializeBinaryToWriter);
 		if (_instance.agentView) _writer.writeEnum(2, _instance.agentView);
+		if (_instance.skipSystemEntities) _writer.writeBool(3, _instance.skipSystemEntities);
 	}
 	constructor(_value) {
 		_value = _value || {};
 		this.agent = _value.agent ? new Agent(_value.agent) : void 0;
 		this.agentView = _value.agentView;
+		this.skipSystemEntities = _value.skipSystemEntities;
 		CreateAgentRequest.refineValues(this);
 	}
 	get agent() {
@@ -70408,6 +71651,12 @@ var CreateAgentRequest = class CreateAgentRequest {
 	set agentView(value) {
 		this._agentView = value;
 	}
+	get skipSystemEntities() {
+		return this._skipSystemEntities;
+	}
+	set skipSystemEntities(value) {
+		this._skipSystemEntities = value;
+	}
 	serializeBinary() {
 		const writer = new BinaryWriter();
 		CreateAgentRequest.serializeBinaryToWriter(this, writer);
@@ -70416,7 +71665,8 @@ var CreateAgentRequest = class CreateAgentRequest {
 	toObject() {
 		return {
 			agent: this.agent ? this.agent.toObject() : void 0,
-			agentView: this.agentView
+			agentView: this.agentView,
+			skipSystemEntities: this.skipSystemEntities
 		};
 	}
 	toJSON() {
@@ -70425,7 +71675,8 @@ var CreateAgentRequest = class CreateAgentRequest {
 	toProtobufJSON(options) {
 		return {
 			agent: this.agent ? this.agent.toProtobufJSON(options) : null,
-			agentView: AgentView[this.agentView === null || this.agentView === void 0 ? 0 : this.agentView]
+			agentView: AgentView[this.agentView === null || this.agentView === void 0 ? 0 : this.agentView],
+			skipSystemEntities: this.skipSystemEntities
 		};
 	}
 };
@@ -82286,7 +83537,7 @@ var AgentsClient = class AgentsClient {
 	static {
 		this.ɵfac = i0.ɵɵngDeclareFactory({
 			minVersion: "12.0.0",
-			version: "22.3.0",
+			version: "22.3.3",
 			ngImport: i0,
 			type: AgentsClient,
 			deps: [
@@ -82295,7 +83546,7 @@ var AgentsClient = class AgentsClient {
 					optional: true
 				},
 				{ token: GRPC_CLIENT_FACTORY },
-				{ token: i1.GrpcHandler }
+				{ token: GrpcHandler }
 			],
 			target: i0.ɵɵFactoryTarget.Injectable
 		});
@@ -82303,7 +83554,7 @@ var AgentsClient = class AgentsClient {
 	static {
 		this.ɵprov = i0.ɵɵngDeclareInjectable({
 			minVersion: "12.0.0",
-			version: "22.3.0",
+			version: "22.3.3",
 			ngImport: i0,
 			type: AgentsClient,
 			providedIn: "any"
@@ -82312,7 +83563,7 @@ var AgentsClient = class AgentsClient {
 };
 i0.ɵɵngDeclareClassMetadata({
 	minVersion: "12.0.0",
-	version: "22.3.0",
+	version: "22.3.3",
 	ngImport: i0,
 	type: AgentsClient,
 	decorators: [{
@@ -82334,7 +83585,7 @@ i0.ɵɵngDeclareClassMetadata({
 				args: [GRPC_CLIENT_FACTORY]
 			}]
 		},
-		{ type: i1.GrpcHandler }
+		{ type: GrpcHandler }
 	]
 });
 var Mode;
@@ -86015,7 +87266,7 @@ var AiServicesClient = class AiServicesClient {
 	static {
 		this.ɵfac = i0.ɵɵngDeclareFactory({
 			minVersion: "12.0.0",
-			version: "22.3.0",
+			version: "22.3.3",
 			ngImport: i0,
 			type: AiServicesClient,
 			deps: [
@@ -86024,7 +87275,7 @@ var AiServicesClient = class AiServicesClient {
 					optional: true
 				},
 				{ token: GRPC_CLIENT_FACTORY },
-				{ token: i1.GrpcHandler }
+				{ token: GrpcHandler }
 			],
 			target: i0.ɵɵFactoryTarget.Injectable
 		});
@@ -86032,7 +87283,7 @@ var AiServicesClient = class AiServicesClient {
 	static {
 		this.ɵprov = i0.ɵɵngDeclareInjectable({
 			minVersion: "12.0.0",
-			version: "22.3.0",
+			version: "22.3.3",
 			ngImport: i0,
 			type: AiServicesClient,
 			providedIn: "any"
@@ -86041,7 +87292,7 @@ var AiServicesClient = class AiServicesClient {
 };
 i0.ɵɵngDeclareClassMetadata({
 	minVersion: "12.0.0",
-	version: "22.3.0",
+	version: "22.3.3",
 	ngImport: i0,
 	type: AiServicesClient,
 	decorators: [{
@@ -86063,7 +87314,7 @@ i0.ɵɵngDeclareClassMetadata({
 				args: [GRPC_CLIENT_FACTORY]
 			}]
 		},
-		{ type: i1.GrpcHandler }
+		{ type: GrpcHandler }
 	]
 });
 const GRPC_CCAI_PROJECTS_CLIENT_SETTINGS = new InjectionToken("GRPC_CCAI_PROJECTS_CLIENT_SETTINGS");
@@ -86161,7 +87412,7 @@ var CcaiProjectsClient = class CcaiProjectsClient {
 	static {
 		this.ɵfac = i0.ɵɵngDeclareFactory({
 			minVersion: "12.0.0",
-			version: "22.3.0",
+			version: "22.3.3",
 			ngImport: i0,
 			type: CcaiProjectsClient,
 			deps: [
@@ -86170,7 +87421,7 @@ var CcaiProjectsClient = class CcaiProjectsClient {
 					optional: true
 				},
 				{ token: GRPC_CLIENT_FACTORY },
-				{ token: i1.GrpcHandler }
+				{ token: GrpcHandler }
 			],
 			target: i0.ɵɵFactoryTarget.Injectable
 		});
@@ -86178,7 +87429,7 @@ var CcaiProjectsClient = class CcaiProjectsClient {
 	static {
 		this.ɵprov = i0.ɵɵngDeclareInjectable({
 			minVersion: "12.0.0",
-			version: "22.3.0",
+			version: "22.3.3",
 			ngImport: i0,
 			type: CcaiProjectsClient,
 			providedIn: "any"
@@ -86187,7 +87438,7 @@ var CcaiProjectsClient = class CcaiProjectsClient {
 };
 i0.ɵɵngDeclareClassMetadata({
 	minVersion: "12.0.0",
-	version: "22.3.0",
+	version: "22.3.3",
 	ngImport: i0,
 	type: CcaiProjectsClient,
 	decorators: [{
@@ -86209,7 +87460,7 @@ i0.ɵɵngDeclareClassMetadata({
 				args: [GRPC_CLIENT_FACTORY]
 			}]
 		},
-		{ type: i1.GrpcHandler }
+		{ type: GrpcHandler }
 	]
 });
 const GRPC_CONTEXTS_CLIENT_SETTINGS = new InjectionToken("GRPC_CONTEXTS_CLIENT_SETTINGS");
@@ -86307,7 +87558,7 @@ var ContextsClient = class ContextsClient {
 	static {
 		this.ɵfac = i0.ɵɵngDeclareFactory({
 			minVersion: "12.0.0",
-			version: "22.3.0",
+			version: "22.3.3",
 			ngImport: i0,
 			type: ContextsClient,
 			deps: [
@@ -86316,7 +87567,7 @@ var ContextsClient = class ContextsClient {
 					optional: true
 				},
 				{ token: GRPC_CLIENT_FACTORY },
-				{ token: i1.GrpcHandler }
+				{ token: GrpcHandler }
 			],
 			target: i0.ɵɵFactoryTarget.Injectable
 		});
@@ -86324,7 +87575,7 @@ var ContextsClient = class ContextsClient {
 	static {
 		this.ɵprov = i0.ɵɵngDeclareInjectable({
 			minVersion: "12.0.0",
-			version: "22.3.0",
+			version: "22.3.3",
 			ngImport: i0,
 			type: ContextsClient,
 			providedIn: "any"
@@ -86333,7 +87584,7 @@ var ContextsClient = class ContextsClient {
 };
 i0.ɵɵngDeclareClassMetadata({
 	minVersion: "12.0.0",
-	version: "22.3.0",
+	version: "22.3.3",
 	ngImport: i0,
 	type: ContextsClient,
 	decorators: [{
@@ -86355,7 +87606,7 @@ i0.ɵɵngDeclareClassMetadata({
 				args: [GRPC_CLIENT_FACTORY]
 			}]
 		},
-		{ type: i1.GrpcHandler }
+		{ type: GrpcHandler }
 	]
 });
 const GRPC_ENTITY_TYPES_CLIENT_SETTINGS = new InjectionToken("GRPC_ENTITY_TYPES_CLIENT_SETTINGS");
@@ -86593,7 +87844,7 @@ var EntityTypesClient = class EntityTypesClient {
 	static {
 		this.ɵfac = i0.ɵɵngDeclareFactory({
 			minVersion: "12.0.0",
-			version: "22.3.0",
+			version: "22.3.3",
 			ngImport: i0,
 			type: EntityTypesClient,
 			deps: [
@@ -86602,7 +87853,7 @@ var EntityTypesClient = class EntityTypesClient {
 					optional: true
 				},
 				{ token: GRPC_CLIENT_FACTORY },
-				{ token: i1.GrpcHandler }
+				{ token: GrpcHandler }
 			],
 			target: i0.ɵɵFactoryTarget.Injectable
 		});
@@ -86610,7 +87861,7 @@ var EntityTypesClient = class EntityTypesClient {
 	static {
 		this.ɵprov = i0.ɵɵngDeclareInjectable({
 			minVersion: "12.0.0",
-			version: "22.3.0",
+			version: "22.3.3",
 			ngImport: i0,
 			type: EntityTypesClient,
 			providedIn: "any"
@@ -86619,7 +87870,7 @@ var EntityTypesClient = class EntityTypesClient {
 };
 i0.ɵɵngDeclareClassMetadata({
 	minVersion: "12.0.0",
-	version: "22.3.0",
+	version: "22.3.3",
 	ngImport: i0,
 	type: EntityTypesClient,
 	decorators: [{
@@ -86641,7 +87892,7 @@ i0.ɵɵngDeclareClassMetadata({
 				args: [GRPC_CLIENT_FACTORY]
 			}]
 		},
-		{ type: i1.GrpcHandler }
+		{ type: GrpcHandler }
 	]
 });
 const GRPC_INTENTS_CLIENT_SETTINGS = new InjectionToken("GRPC_INTENTS_CLIENT_SETTINGS");
@@ -87033,7 +88284,7 @@ var IntentsClient = class IntentsClient {
 	static {
 		this.ɵfac = i0.ɵɵngDeclareFactory({
 			minVersion: "12.0.0",
-			version: "22.3.0",
+			version: "22.3.3",
 			ngImport: i0,
 			type: IntentsClient,
 			deps: [
@@ -87042,7 +88293,7 @@ var IntentsClient = class IntentsClient {
 					optional: true
 				},
 				{ token: GRPC_CLIENT_FACTORY },
-				{ token: i1.GrpcHandler }
+				{ token: GrpcHandler }
 			],
 			target: i0.ɵɵFactoryTarget.Injectable
 		});
@@ -87050,7 +88301,7 @@ var IntentsClient = class IntentsClient {
 	static {
 		this.ɵprov = i0.ɵɵngDeclareInjectable({
 			minVersion: "12.0.0",
-			version: "22.3.0",
+			version: "22.3.3",
 			ngImport: i0,
 			type: IntentsClient,
 			providedIn: "any"
@@ -87059,7 +88310,7 @@ var IntentsClient = class IntentsClient {
 };
 i0.ɵɵngDeclareClassMetadata({
 	minVersion: "12.0.0",
-	version: "22.3.0",
+	version: "22.3.3",
 	ngImport: i0,
 	type: IntentsClient,
 	decorators: [{
@@ -87081,7 +88332,7 @@ i0.ɵɵngDeclareClassMetadata({
 				args: [GRPC_CLIENT_FACTORY]
 			}]
 		},
-		{ type: i1.GrpcHandler }
+		{ type: GrpcHandler }
 	]
 });
 const GRPC_LLM_EVALUATIONS_CLIENT_SETTINGS = new InjectionToken("GRPC_LLM_EVALUATIONS_CLIENT_SETTINGS");
@@ -88103,7 +89354,7 @@ var LlmEvaluationsClient = class LlmEvaluationsClient {
 	static {
 		this.ɵfac = i0.ɵɵngDeclareFactory({
 			minVersion: "12.0.0",
-			version: "22.3.0",
+			version: "22.3.3",
 			ngImport: i0,
 			type: LlmEvaluationsClient,
 			deps: [
@@ -88112,7 +89363,7 @@ var LlmEvaluationsClient = class LlmEvaluationsClient {
 					optional: true
 				},
 				{ token: GRPC_CLIENT_FACTORY },
-				{ token: i1.GrpcHandler }
+				{ token: GrpcHandler }
 			],
 			target: i0.ɵɵFactoryTarget.Injectable
 		});
@@ -88120,7 +89371,7 @@ var LlmEvaluationsClient = class LlmEvaluationsClient {
 	static {
 		this.ɵprov = i0.ɵɵngDeclareInjectable({
 			minVersion: "12.0.0",
-			version: "22.3.0",
+			version: "22.3.3",
 			ngImport: i0,
 			type: LlmEvaluationsClient,
 			providedIn: "any"
@@ -88129,7 +89380,7 @@ var LlmEvaluationsClient = class LlmEvaluationsClient {
 };
 i0.ɵɵngDeclareClassMetadata({
 	minVersion: "12.0.0",
-	version: "22.3.0",
+	version: "22.3.3",
 	ngImport: i0,
 	type: LlmEvaluationsClient,
 	decorators: [{
@@ -88151,7 +89402,7 @@ i0.ɵɵngDeclareClassMetadata({
 				args: [GRPC_CLIENT_FACTORY]
 			}]
 		},
-		{ type: i1.GrpcHandler }
+		{ type: GrpcHandler }
 	]
 });
 var CaiLogSource;
@@ -90568,7 +91819,7 @@ var LogsClient = class LogsClient {
 	static {
 		this.ɵfac = i0.ɵɵngDeclareFactory({
 			minVersion: "12.0.0",
-			version: "22.3.0",
+			version: "22.3.3",
 			ngImport: i0,
 			type: LogsClient,
 			deps: [
@@ -90577,7 +91828,7 @@ var LogsClient = class LogsClient {
 					optional: true
 				},
 				{ token: GRPC_CLIENT_FACTORY },
-				{ token: i1.GrpcHandler }
+				{ token: GrpcHandler }
 			],
 			target: i0.ɵɵFactoryTarget.Injectable
 		});
@@ -90585,7 +91836,7 @@ var LogsClient = class LogsClient {
 	static {
 		this.ɵprov = i0.ɵɵngDeclareInjectable({
 			minVersion: "12.0.0",
-			version: "22.3.0",
+			version: "22.3.3",
 			ngImport: i0,
 			type: LogsClient,
 			providedIn: "any"
@@ -90594,7 +91845,7 @@ var LogsClient = class LogsClient {
 };
 i0.ɵɵngDeclareClassMetadata({
 	minVersion: "12.0.0",
-	version: "22.3.0",
+	version: "22.3.3",
 	ngImport: i0,
 	type: LogsClient,
 	decorators: [{
@@ -90616,7 +91867,7 @@ i0.ɵɵngDeclareClassMetadata({
 				args: [GRPC_CLIENT_FACTORY]
 			}]
 		},
-		{ type: i1.GrpcHandler }
+		{ type: GrpcHandler }
 	]
 });
 const GRPC_OPERATIONS_CLIENT_SETTINGS = new InjectionToken("GRPC_OPERATIONS_CLIENT_SETTINGS");
@@ -90742,7 +91993,7 @@ var OperationsClient = class OperationsClient {
 	static {
 		this.ɵfac = i0.ɵɵngDeclareFactory({
 			minVersion: "12.0.0",
-			version: "22.3.0",
+			version: "22.3.3",
 			ngImport: i0,
 			type: OperationsClient,
 			deps: [
@@ -90751,7 +92002,7 @@ var OperationsClient = class OperationsClient {
 					optional: true
 				},
 				{ token: GRPC_CLIENT_FACTORY },
-				{ token: i1.GrpcHandler }
+				{ token: GrpcHandler }
 			],
 			target: i0.ɵɵFactoryTarget.Injectable
 		});
@@ -90759,7 +92010,7 @@ var OperationsClient = class OperationsClient {
 	static {
 		this.ɵprov = i0.ɵɵngDeclareInjectable({
 			minVersion: "12.0.0",
-			version: "22.3.0",
+			version: "22.3.3",
 			ngImport: i0,
 			type: OperationsClient,
 			providedIn: "any"
@@ -90768,7 +92019,7 @@ var OperationsClient = class OperationsClient {
 };
 i0.ɵɵngDeclareClassMetadata({
 	minVersion: "12.0.0",
-	version: "22.3.0",
+	version: "22.3.3",
 	ngImport: i0,
 	type: OperationsClient,
 	decorators: [{
@@ -90790,7 +92041,7 @@ i0.ɵɵngDeclareClassMetadata({
 				args: [GRPC_CLIENT_FACTORY]
 			}]
 		},
-		{ type: i1.GrpcHandler }
+		{ type: GrpcHandler }
 	]
 });
 const GRPC_PROJECT_ROLES_CLIENT_SETTINGS = new InjectionToken("GRPC_PROJECT_ROLES_CLIENT_SETTINGS");
@@ -90874,7 +92125,7 @@ var ProjectRolesClient = class ProjectRolesClient {
 	static {
 		this.ɵfac = i0.ɵɵngDeclareFactory({
 			minVersion: "12.0.0",
-			version: "22.3.0",
+			version: "22.3.3",
 			ngImport: i0,
 			type: ProjectRolesClient,
 			deps: [
@@ -90883,7 +92134,7 @@ var ProjectRolesClient = class ProjectRolesClient {
 					optional: true
 				},
 				{ token: GRPC_CLIENT_FACTORY },
-				{ token: i1.GrpcHandler }
+				{ token: GrpcHandler }
 			],
 			target: i0.ɵɵFactoryTarget.Injectable
 		});
@@ -90891,7 +92142,7 @@ var ProjectRolesClient = class ProjectRolesClient {
 	static {
 		this.ɵprov = i0.ɵɵngDeclareInjectable({
 			minVersion: "12.0.0",
-			version: "22.3.0",
+			version: "22.3.3",
 			ngImport: i0,
 			type: ProjectRolesClient,
 			providedIn: "any"
@@ -90900,7 +92151,7 @@ var ProjectRolesClient = class ProjectRolesClient {
 };
 i0.ɵɵngDeclareClassMetadata({
 	minVersion: "12.0.0",
-	version: "22.3.0",
+	version: "22.3.3",
 	ngImport: i0,
 	type: ProjectRolesClient,
 	decorators: [{
@@ -90922,7 +92173,7 @@ i0.ɵɵngDeclareClassMetadata({
 				args: [GRPC_CLIENT_FACTORY]
 			}]
 		},
-		{ type: i1.GrpcHandler }
+		{ type: GrpcHandler }
 	]
 });
 var GetIntentCountRequest = class GetIntentCountRequest {
@@ -91314,7 +92565,7 @@ var ProjectStatisticsClient = class ProjectStatisticsClient {
 	static {
 		this.ɵfac = i0.ɵɵngDeclareFactory({
 			minVersion: "12.0.0",
-			version: "22.3.0",
+			version: "22.3.3",
 			ngImport: i0,
 			type: ProjectStatisticsClient,
 			deps: [
@@ -91323,7 +92574,7 @@ var ProjectStatisticsClient = class ProjectStatisticsClient {
 					optional: true
 				},
 				{ token: GRPC_CLIENT_FACTORY },
-				{ token: i1.GrpcHandler }
+				{ token: GrpcHandler }
 			],
 			target: i0.ɵɵFactoryTarget.Injectable
 		});
@@ -91331,7 +92582,7 @@ var ProjectStatisticsClient = class ProjectStatisticsClient {
 	static {
 		this.ɵprov = i0.ɵɵngDeclareInjectable({
 			minVersion: "12.0.0",
-			version: "22.3.0",
+			version: "22.3.3",
 			ngImport: i0,
 			type: ProjectStatisticsClient,
 			providedIn: "any"
@@ -91340,7 +92591,7 @@ var ProjectStatisticsClient = class ProjectStatisticsClient {
 };
 i0.ɵɵngDeclareClassMetadata({
 	minVersion: "12.0.0",
-	version: "22.3.0",
+	version: "22.3.3",
 	ngImport: i0,
 	type: ProjectStatisticsClient,
 	decorators: [{
@@ -91362,7 +92613,7 @@ i0.ɵɵngDeclareClassMetadata({
 				args: [GRPC_CLIENT_FACTORY]
 			}]
 		},
-		{ type: i1.GrpcHandler }
+		{ type: GrpcHandler }
 	]
 });
 var RagChunkMethod;
@@ -100773,7 +102024,7 @@ var RagsClient = class RagsClient {
 	static {
 		this.ɵfac = i0.ɵɵngDeclareFactory({
 			minVersion: "12.0.0",
-			version: "22.3.0",
+			version: "22.3.3",
 			ngImport: i0,
 			type: RagsClient,
 			deps: [
@@ -100782,7 +102033,7 @@ var RagsClient = class RagsClient {
 					optional: true
 				},
 				{ token: GRPC_CLIENT_FACTORY },
-				{ token: i1.GrpcHandler }
+				{ token: GrpcHandler }
 			],
 			target: i0.ɵɵFactoryTarget.Injectable
 		});
@@ -100790,7 +102041,7 @@ var RagsClient = class RagsClient {
 	static {
 		this.ɵprov = i0.ɵɵngDeclareInjectable({
 			minVersion: "12.0.0",
-			version: "22.3.0",
+			version: "22.3.3",
 			ngImport: i0,
 			type: RagsClient,
 			providedIn: "any"
@@ -100799,7 +102050,7 @@ var RagsClient = class RagsClient {
 };
 i0.ɵɵngDeclareClassMetadata({
 	minVersion: "12.0.0",
-	version: "22.3.0",
+	version: "22.3.3",
 	ngImport: i0,
 	type: RagsClient,
 	decorators: [{
@@ -100821,7 +102072,7 @@ i0.ɵɵngDeclareClassMetadata({
 				args: [GRPC_CLIENT_FACTORY]
 			}]
 		},
-		{ type: i1.GrpcHandler }
+		{ type: GrpcHandler }
 	]
 });
 var GetUserProjectCountRequest = class GetUserProjectCountRequest {
@@ -100930,7 +102181,7 @@ var ServerStatisticsClient = class ServerStatisticsClient {
 	static {
 		this.ɵfac = i0.ɵɵngDeclareFactory({
 			minVersion: "12.0.0",
-			version: "22.3.0",
+			version: "22.3.3",
 			ngImport: i0,
 			type: ServerStatisticsClient,
 			deps: [
@@ -100939,7 +102190,7 @@ var ServerStatisticsClient = class ServerStatisticsClient {
 					optional: true
 				},
 				{ token: GRPC_CLIENT_FACTORY },
-				{ token: i1.GrpcHandler }
+				{ token: GrpcHandler }
 			],
 			target: i0.ɵɵFactoryTarget.Injectable
 		});
@@ -100947,7 +102198,7 @@ var ServerStatisticsClient = class ServerStatisticsClient {
 	static {
 		this.ɵprov = i0.ɵɵngDeclareInjectable({
 			minVersion: "12.0.0",
-			version: "22.3.0",
+			version: "22.3.3",
 			ngImport: i0,
 			type: ServerStatisticsClient,
 			providedIn: "any"
@@ -100956,7 +102207,7 @@ var ServerStatisticsClient = class ServerStatisticsClient {
 };
 i0.ɵɵngDeclareClassMetadata({
 	minVersion: "12.0.0",
-	version: "22.3.0",
+	version: "22.3.3",
 	ngImport: i0,
 	type: ServerStatisticsClient,
 	decorators: [{
@@ -100978,7 +102229,7 @@ i0.ɵɵngDeclareClassMetadata({
 				args: [GRPC_CLIENT_FACTORY]
 			}]
 		},
-		{ type: i1.GrpcHandler }
+		{ type: GrpcHandler }
 	]
 });
 const GRPC_SESSIONS_CLIENT_SETTINGS = new InjectionToken("GRPC_SESSIONS_CLIENT_SETTINGS");
@@ -101720,7 +102971,7 @@ var SessionsClient = class SessionsClient {
 	static {
 		this.ɵfac = i0.ɵɵngDeclareFactory({
 			minVersion: "12.0.0",
-			version: "22.3.0",
+			version: "22.3.3",
 			ngImport: i0,
 			type: SessionsClient,
 			deps: [
@@ -101729,7 +102980,7 @@ var SessionsClient = class SessionsClient {
 					optional: true
 				},
 				{ token: GRPC_CLIENT_FACTORY },
-				{ token: i1.GrpcHandler }
+				{ token: GrpcHandler }
 			],
 			target: i0.ɵɵFactoryTarget.Injectable
 		});
@@ -101737,7 +102988,7 @@ var SessionsClient = class SessionsClient {
 	static {
 		this.ɵprov = i0.ɵɵngDeclareInjectable({
 			minVersion: "12.0.0",
-			version: "22.3.0",
+			version: "22.3.3",
 			ngImport: i0,
 			type: SessionsClient,
 			providedIn: "any"
@@ -101746,7 +102997,7 @@ var SessionsClient = class SessionsClient {
 };
 i0.ɵɵngDeclareClassMetadata({
 	minVersion: "12.0.0",
-	version: "22.3.0",
+	version: "22.3.3",
 	ngImport: i0,
 	type: SessionsClient,
 	decorators: [{
@@ -101768,7 +103019,7 @@ i0.ɵɵngDeclareClassMetadata({
 				args: [GRPC_CLIENT_FACTORY]
 			}]
 		},
-		{ type: i1.GrpcHandler }
+		{ type: GrpcHandler }
 	]
 });
 const GRPC_USERS_CLIENT_SETTINGS = new InjectionToken("GRPC_USERS_CLIENT_SETTINGS");
@@ -102146,7 +103397,7 @@ var UsersClient = class UsersClient {
 	static {
 		this.ɵfac = i0.ɵɵngDeclareFactory({
 			minVersion: "12.0.0",
-			version: "22.3.0",
+			version: "22.3.3",
 			ngImport: i0,
 			type: UsersClient,
 			deps: [
@@ -102155,7 +103406,7 @@ var UsersClient = class UsersClient {
 					optional: true
 				},
 				{ token: GRPC_CLIENT_FACTORY },
-				{ token: i1.GrpcHandler }
+				{ token: GrpcHandler }
 			],
 			target: i0.ɵɵFactoryTarget.Injectable
 		});
@@ -102163,7 +103414,7 @@ var UsersClient = class UsersClient {
 	static {
 		this.ɵprov = i0.ɵɵngDeclareInjectable({
 			minVersion: "12.0.0",
-			version: "22.3.0",
+			version: "22.3.3",
 			ngImport: i0,
 			type: UsersClient,
 			providedIn: "any"
@@ -102172,7 +103423,7 @@ var UsersClient = class UsersClient {
 };
 i0.ɵɵngDeclareClassMetadata({
 	minVersion: "12.0.0",
-	version: "22.3.0",
+	version: "22.3.3",
 	ngImport: i0,
 	type: UsersClient,
 	decorators: [{
@@ -102194,7 +103445,7 @@ i0.ɵɵngDeclareClassMetadata({
 				args: [GRPC_CLIENT_FACTORY]
 			}]
 		},
-		{ type: i1.GrpcHandler }
+		{ type: GrpcHandler }
 	]
 });
 var ReannotateEntitiesOptions;
@@ -104404,7 +105655,7 @@ var UtilitiesClient = class UtilitiesClient {
 	static {
 		this.ɵfac = i0.ɵɵngDeclareFactory({
 			minVersion: "12.0.0",
-			version: "22.3.0",
+			version: "22.3.3",
 			ngImport: i0,
 			type: UtilitiesClient,
 			deps: [
@@ -104413,7 +105664,7 @@ var UtilitiesClient = class UtilitiesClient {
 					optional: true
 				},
 				{ token: GRPC_CLIENT_FACTORY },
-				{ token: i1.GrpcHandler }
+				{ token: GrpcHandler }
 			],
 			target: i0.ɵɵFactoryTarget.Injectable
 		});
@@ -104421,7 +105672,7 @@ var UtilitiesClient = class UtilitiesClient {
 	static {
 		this.ɵprov = i0.ɵɵngDeclareInjectable({
 			minVersion: "12.0.0",
-			version: "22.3.0",
+			version: "22.3.3",
 			ngImport: i0,
 			type: UtilitiesClient,
 			providedIn: "any"
@@ -104430,7 +105681,7 @@ var UtilitiesClient = class UtilitiesClient {
 };
 i0.ɵɵngDeclareClassMetadata({
 	minVersion: "12.0.0",
-	version: "22.3.0",
+	version: "22.3.3",
 	ngImport: i0,
 	type: UtilitiesClient,
 	decorators: [{
@@ -104452,7 +105703,7 @@ i0.ɵɵngDeclareClassMetadata({
 				args: [GRPC_CLIENT_FACTORY]
 			}]
 		},
-		{ type: i1.GrpcHandler }
+		{ type: GrpcHandler }
 	]
 });
 var PingRequest = class PingRequest {
@@ -105510,7 +106761,7 @@ var WebhookClient = class WebhookClient {
 	static {
 		this.ɵfac = i0.ɵɵngDeclareFactory({
 			minVersion: "12.0.0",
-			version: "22.3.0",
+			version: "22.3.3",
 			ngImport: i0,
 			type: WebhookClient,
 			deps: [
@@ -105519,7 +106770,7 @@ var WebhookClient = class WebhookClient {
 					optional: true
 				},
 				{ token: GRPC_CLIENT_FACTORY },
-				{ token: i1.GrpcHandler }
+				{ token: GrpcHandler }
 			],
 			target: i0.ɵɵFactoryTarget.Injectable
 		});
@@ -105527,7 +106778,7 @@ var WebhookClient = class WebhookClient {
 	static {
 		this.ɵprov = i0.ɵɵngDeclareInjectable({
 			minVersion: "12.0.0",
-			version: "22.3.0",
+			version: "22.3.3",
 			ngImport: i0,
 			type: WebhookClient,
 			providedIn: "any"
@@ -105536,7 +106787,7 @@ var WebhookClient = class WebhookClient {
 };
 i0.ɵɵngDeclareClassMetadata({
 	minVersion: "12.0.0",
-	version: "22.3.0",
+	version: "22.3.3",
 	ngImport: i0,
 	type: WebhookClient,
 	decorators: [{
@@ -105558,7 +106809,7 @@ i0.ɵɵngDeclareClassMetadata({
 				args: [GRPC_CLIENT_FACTORY]
 			}]
 		},
-		{ type: i1.GrpcHandler }
+		{ type: GrpcHandler }
 	]
 });
 const GRPC_SPEECH2_TEXT_CLIENT_SETTINGS = new InjectionToken("GRPC_SPEECH2_TEXT_CLIENT_SETTINGS");
@@ -105782,7 +107033,7 @@ var Speech2TextClient = class Speech2TextClient {
 	static {
 		this.ɵfac = i0.ɵɵngDeclareFactory({
 			minVersion: "12.0.0",
-			version: "22.3.0",
+			version: "22.3.3",
 			ngImport: i0,
 			type: Speech2TextClient,
 			deps: [
@@ -105791,7 +107042,7 @@ var Speech2TextClient = class Speech2TextClient {
 					optional: true
 				},
 				{ token: GRPC_CLIENT_FACTORY },
-				{ token: i1.GrpcHandler }
+				{ token: GrpcHandler }
 			],
 			target: i0.ɵɵFactoryTarget.Injectable
 		});
@@ -105799,7 +107050,7 @@ var Speech2TextClient = class Speech2TextClient {
 	static {
 		this.ɵprov = i0.ɵɵngDeclareInjectable({
 			minVersion: "12.0.0",
-			version: "22.3.0",
+			version: "22.3.3",
 			ngImport: i0,
 			type: Speech2TextClient,
 			providedIn: "any"
@@ -105808,7 +107059,7 @@ var Speech2TextClient = class Speech2TextClient {
 };
 i0.ɵɵngDeclareClassMetadata({
 	minVersion: "12.0.0",
-	version: "22.3.0",
+	version: "22.3.3",
 	ngImport: i0,
 	type: Speech2TextClient,
 	decorators: [{
@@ -105830,7 +107081,7 @@ i0.ɵɵngDeclareClassMetadata({
 				args: [GRPC_CLIENT_FACTORY]
 			}]
 		},
-		{ type: i1.GrpcHandler }
+		{ type: GrpcHandler }
 	]
 });
 const GRPC_TEXT2_SPEECH_CLIENT_SETTINGS = new InjectionToken("GRPC_TEXT2_SPEECH_CLIENT_SETTINGS");
@@ -106096,7 +107347,7 @@ var Text2SpeechClient = class Text2SpeechClient {
 	static {
 		this.ɵfac = i0.ɵɵngDeclareFactory({
 			minVersion: "12.0.0",
-			version: "22.3.0",
+			version: "22.3.3",
 			ngImport: i0,
 			type: Text2SpeechClient,
 			deps: [
@@ -106105,7 +107356,7 @@ var Text2SpeechClient = class Text2SpeechClient {
 					optional: true
 				},
 				{ token: GRPC_CLIENT_FACTORY },
-				{ token: i1.GrpcHandler }
+				{ token: GrpcHandler }
 			],
 			target: i0.ɵɵFactoryTarget.Injectable
 		});
@@ -106113,7 +107364,7 @@ var Text2SpeechClient = class Text2SpeechClient {
 	static {
 		this.ɵprov = i0.ɵɵngDeclareInjectable({
 			minVersion: "12.0.0",
-			version: "22.3.0",
+			version: "22.3.3",
 			ngImport: i0,
 			type: Text2SpeechClient,
 			providedIn: "any"
@@ -106122,7 +107373,7 @@ var Text2SpeechClient = class Text2SpeechClient {
 };
 i0.ɵɵngDeclareClassMetadata({
 	minVersion: "12.0.0",
-	version: "22.3.0",
+	version: "22.3.3",
 	ngImport: i0,
 	type: Text2SpeechClient,
 	decorators: [{
@@ -106144,7 +107395,7 @@ i0.ɵɵngDeclareClassMetadata({
 				args: [GRPC_CLIENT_FACTORY]
 			}]
 		},
-		{ type: i1.GrpcHandler }
+		{ type: GrpcHandler }
 	]
 });
 const TOKEN_PROVIDER = new InjectionToken("ONDEWO_CSI_TOKEN_PROVIDER");
@@ -106847,7 +108098,7 @@ var KeycloakTokenProvider = class KeycloakTokenProvider {
 	static {
 		this.ɵfac = i0.ɵɵngDeclareFactory({
 			minVersion: "12.0.0",
-			version: "22.3.0",
+			version: "22.3.3",
 			ngImport: i0,
 			type: KeycloakTokenProvider,
 			deps: [],
@@ -106857,7 +108108,7 @@ var KeycloakTokenProvider = class KeycloakTokenProvider {
 	static {
 		this.ɵprov = i0.ɵɵngDeclareInjectable({
 			minVersion: "12.0.0",
-			version: "22.3.0",
+			version: "22.3.3",
 			ngImport: i0,
 			type: KeycloakTokenProvider,
 			providedIn: "root"
@@ -106866,7 +108117,7 @@ var KeycloakTokenProvider = class KeycloakTokenProvider {
 };
 i0.ɵɵngDeclareClassMetadata({
 	minVersion: "12.0.0",
-	version: "22.3.0",
+	version: "22.3.3",
 	ngImport: i0,
 	type: KeycloakTokenProvider,
 	decorators: [{
@@ -106927,7 +108178,7 @@ var AuthGrpcInterceptor = class AuthGrpcInterceptor {
 	static {
 		this.ɵfac = i0.ɵɵngDeclareFactory({
 			minVersion: "12.0.0",
-			version: "22.3.0",
+			version: "22.3.3",
 			ngImport: i0,
 			type: AuthGrpcInterceptor,
 			deps: [{ token: TOKEN_PROVIDER }],
@@ -106937,7 +108188,7 @@ var AuthGrpcInterceptor = class AuthGrpcInterceptor {
 	static {
 		this.ɵprov = i0.ɵɵngDeclareInjectable({
 			minVersion: "12.0.0",
-			version: "22.3.0",
+			version: "22.3.3",
 			ngImport: i0,
 			type: AuthGrpcInterceptor
 		});
@@ -106945,7 +108196,7 @@ var AuthGrpcInterceptor = class AuthGrpcInterceptor {
 };
 i0.ɵɵngDeclareClassMetadata({
 	minVersion: "12.0.0",
-	version: "22.3.0",
+	version: "22.3.3",
 	ngImport: i0,
 	type: AuthGrpcInterceptor,
 	decorators: [{ type: Injectable }],
@@ -107029,6 +108280,6 @@ function buildGrpcWebHost(config) {
 function warnInsecure(authority) {
 	console.warn(`ONDEWO gRPC-web: insecure http:// endpoint ${authority}; requests and bearer tokens are sent unencrypted. Use useSecureChannel: true (https://) outside local development.`);
 }
-export { AUTHORIZATION_HEADER, AcousticModels, AddAudioFilesRequest, AddAudioFilesResponse, AddDataToUserLanguageModelRequest, AddLlmEvaluationExampleRequest, AddLlmEvaluationExamplesRequest, AddLlmEvaluationExamplesResponse, AddNotificationsRequest, AddNotificationsResponse, AddSessionCommentRequest, AddSessionFeedbackRequest, AddSessionLabelsRequest, AddSessionStepFeedbackRequest, AddTrainingPhrasesFromCSVRequest, AddTrainingPhrasesRequest, AddTrainingPhrasesResponse, AddUserToProjectRequest, Agent, AgentOfUserWithOwner, AgentSorting, AgentStatus, AgentView, AgentWithOwner, AgentsClient, AiServicesClient, AltSentence, AltTrainingPhrase, Apodization, ApplyLlmEvaluationAbRolloutRequest, AudioEncoding, AudioFileResource, AudioFileResourceType, AudioFormat, AuthGrpcInterceptor, BEARER_PREFIX, BROWSER_UNSUPPORTED_TLS_FIELDS, BackgroundWorkPolicy, BatchCreateEntitiesRequest, BatchCreateParametersRequest, BatchCreateResponseMessagesRequest, BatchCreateTrainingPhrasesRequest, BatchDeleteEntitiesRequest, BatchDeleteEntitiesResponse, BatchDeleteEntityTypesRequest, BatchDeleteIntentsRequest, BatchDeleteParametersRequest, BatchDeleteParametersResponse, BatchDeleteResponseMessagesRequest, BatchDeleteResponseMessagesResponse, BatchDeleteTrainingPhrasesRequest, BatchDeleteTrainingPhrasesResponse, BatchEntitiesResponse, BatchGetEntitiesRequest, BatchGetParametersRequest, BatchGetResponseMessagesRequest, BatchGetTrainingPhrasesRequest, BatchParametersStatusResponse, BatchResponseMessagesStatusResponse, BatchSynthesizeRequest, BatchSynthesizeResponse, BatchTrainingPhrasesStatusResponse, BatchUpdateEntitiesRequest, BatchUpdateEntityTypesRequest, BatchUpdateEntityTypesResponse, BatchUpdateIntentsRequest, BatchUpdateIntentsResponse, BatchUpdateParametersRequest, BatchUpdateResponseMessagesRequest, BatchUpdateTrainingPhrasesRequest, BertAugEnrichmentConfig, BuildCacheRequest, CONSOLE_KEYCLOAK_LOGGER, Caching, CaiLogCaptureState, CaiLogEntry, CaiLogExportFormat, CaiLogFilter, CaiLogFilterField, CaiLogSource, CaiLogStream, CaiLogStreamChannel, CaiLogStreamEndReason, CallMediaControlLevel, CallerDtmfRequest, CallerDtmfResponse, CancelLlmEvaluationExperimentRequest, CancelOperationRequest, CancelTurn, CcaiProject, CcaiProjectSorting, CcaiProjectStatus, CcaiProjectView, CcaiProjectsClient, CcaiService, CcaiServiceFilter, CcaiServiceList, CcaiServiceProvider, CcaiServiceType, CheckUpstreamHealthResponse, CkptFile, ClassifyIntentsRequest, ClassifyIntentsResponse, CleanAllEntityTypesRequest, CleanAllEntityTypesResponse, CleanAllIntentsRequest, CleanAllIntentsResponse, CleanEntityTypeRequest, CleanEntityTypeResponse, CleanIntentRequest, CleanIntentResponse, Comment, CompareLlmEvaluationExperimentsRequest, ComparisonOperator, CompositeInference, Condition, ConditionType, Context, ContextFilter, ContextsClient, ControlMessage, ControlMessageServiceMethod, ControlMessageServiceName, ControlMessageServiceParameters, ControlStatus, ControlStreamRequest, ControlStreamResponse, ConversationsClient, CreateAgentRequest, CreateCcaiProjectRequest, CreateCcaiProjectResponse, CreateContextRequest, CreateCustomPhonemizerRequest, CreateEntityRequest, CreateEntityTypeRequest, CreateIntentRequest, CreateLlmEvaluationAbExperimentRequest, CreateLlmEvaluationDatasetRequest, CreateLlmEvaluationExamplesFromSessionRequest, CreateLlmEvaluationExamplesFromSessionResponse, CreateLlmEvaluationOnlineConfigRequest, CreateLlmEvaluationReleaseGateRequest, CreateLlmEvaluationReportRequest, CreateLlmEvaluationScheduleRequest, CreateLlmEvaluationScorecardRequest, CreateProjectRoleRequest, CreateProjectTechnicalUserRequest, CreateProjectTechnicalUserResponse, CreateServerRoleRequest, CreateSessionEntityTypeRequest, CreateSessionRequest, CreateSessionReviewRequest, CreateSessionStepRequest, CreateUserLanguageModelRequest, CreateUserRequest, CustomHttpPattern, CustomPhonemizerProto, CustomPlatformInfo, DEFAULT_KEYCLOAK_TIMINGS, DataEnrichmentConfig, Decoding, DefaultProjectRole, DefaultServerRole, DeleteAgentRequest, DeleteAllContextsRequest, DeleteAllUserPreferencesRequest, DeleteAudioFilesRequest, DeleteAudioFilesResponse, DeleteCcaiProjectRequest, DeleteCcaiProjectResponse, DeleteContextRequest, DeleteEntityRequest, DeleteEntityStatus, DeleteEntityTypeRequest, DeleteIntentRequest, DeleteLlmEvaluationAbExperimentRequest, DeleteLlmEvaluationDatasetRequest, DeleteLlmEvaluationExampleRequest, DeleteLlmEvaluationExperimentRequest, DeleteLlmEvaluationFeedbackRequest, DeleteLlmEvaluationOnlineConfigRequest, DeleteLlmEvaluationReleaseGateRequest, DeleteLlmEvaluationReportRequest, DeleteLlmEvaluationScheduleRequest, DeleteLlmEvaluationScorecardRequest, DeleteLogsRequest, DeleteLogsResponse, DeleteNotificationsRequest, DeleteOperationRequest, DeleteProjectRoleRequest, DeleteProjectTechnicalUserRequest, DeleteResourcesRequest, DeleteServerRoleRequest, DeleteSessionCommentsRequest, DeleteSessionEntityTypeRequest, DeleteSessionFeedbackRequest, DeleteSessionLabelsRequest, DeleteSessionRequest, DeleteSessionStepRequest, DeleteUserLanguageModelRequest, DeleteUserPreferencesRequest, DeleteUserPreferencesResponse, DeleteUserRequest, DetectIntentRequest, DetectIntentResponse, DetectedIntent, DiscardDraft, DocumentFileResource, EntityDetected, EntityEnrichmentConfig, EntityStatus, EntityType, EntityTypeBatch, EntityTypeCategory, EntityTypeFuzzyNerConfig, EntityTypeSorting, EntityTypeUpdate, EntityTypeView, EntityTypesClient, EntityValueSorting, EventInput, ExportAgentRequest, ExportAgentResponse, ExportBenchmarkAgentRequest, ExportBenchmarkAgentResponse, ExportLogsRequest, ExportLogsResponse, ExportResourcesRequest, ExportResourcesResponse, ExtractEntitiesFuzzyRequest, ExtractEntitiesRequest, ExtractEntitiesResponse, FeedbackAuthorType, FeedbackBreakdownBucket, FeedbackFilter, FeedbackRating, FeedbackScope, FeedbackStatistics, FeedbackTimeGranularity, FeedbackTimeSeriesBucket, FileResource, FullTextSearchRequest, FullTextSearchResponseEntity, FullTextSearchResponseEntitySynonym, FullTextSearchResponseEntityType, FullTextSearchResponseIntent, FullTextSearchResponseIntentContextIn, FullTextSearchResponseIntentContextOut, FullTextSearchResponseIntentParameters, FullTextSearchResponseIntentResponse, FullTextSearchResponseIntentTags, FullTextSearchResponseIntentUsersays, GLOBAL_KEYCLOAK_SCHEDULER, GPT2EnrichmentConfig, GRPC_AGENTS_CLIENT_SETTINGS, GRPC_AI_SERVICES_CLIENT_SETTINGS, GRPC_CCAI_PROJECTS_CLIENT_SETTINGS, GRPC_CONTEXTS_CLIENT_SETTINGS, GRPC_CONVERSATIONS_CLIENT_SETTINGS, GRPC_ENTITY_TYPES_CLIENT_SETTINGS, GRPC_INTENTS_CLIENT_SETTINGS, GRPC_LLM_EVALUATIONS_CLIENT_SETTINGS, GRPC_LOGS_CLIENT_SETTINGS, GRPC_OPERATIONS_CLIENT_SETTINGS, GRPC_PROJECT_ROLES_CLIENT_SETTINGS, GRPC_PROJECT_STATISTICS_CLIENT_SETTINGS, GRPC_RAGS_CLIENT_SETTINGS, GRPC_SERVER_STATISTICS_CLIENT_SETTINGS, GRPC_SESSIONS_CLIENT_SETTINGS, GRPC_SPEECH2_TEXT_CLIENT_SETTINGS, GRPC_TEXT2_SPEECH_CLIENT_SETTINGS, GRPC_USERS_CLIENT_SETTINGS, GRPC_UTILITIES_CLIENT_SETTINGS, GRPC_WEBHOOK_CLIENT_SETTINGS, GenerateResponsesRequest, GenerateResponsesResponse, GenerateUserSaysRequest, GenerateUserSaysResponse, GetAgentRequest, GetAgentStatisticsRequest, GetAgentStatisticsResponse, GetAllIntentTagsRequest, GetAlternativeSentencesRequest, GetAlternativeSentencesResponse, GetAlternativeTrainingPhrasesRequest, GetAlternativeTrainingPhrasesResponse, GetAudioFileOfSessionRequest, GetAudioFilesRequest, GetAudioFilesResponse, GetCcaiProjectRequest, GetCcaiServiceRequest, GetContextRequest, GetEntityRequest, GetEntityTypeCountRequest, GetEntityTypeRequest, GetFeedbackStatisticsRequest, GetFeedbackStatisticsResponse, GetFeedbackStatisticsTimeSeriesRequest, GetFeedbackStatisticsTimeSeriesResponse, GetIntentCountRequest, GetIntentRequest, GetIntentTagsRequest, GetIntentTagsResponse, GetLatestSessionReviewRequest, GetLlmEvaluationAbExperimentRequest, GetLlmEvaluationAbExperimentResultsRequest, GetLlmEvaluationAbExperimentResultsResponse, GetLlmEvaluationAbRolloutDecisionRequest, GetLlmEvaluationAbRolloutRecommendationRequest, GetLlmEvaluationAnnotationQueueItemRequest, GetLlmEvaluationDatasetRequest, GetLlmEvaluationExampleRequest, GetLlmEvaluationExperimentRequest, GetLlmEvaluationOnlineConfigRequest, GetLlmEvaluationOnlineResultRequest, GetLlmEvaluationProjectSettingsRequest, GetLlmEvaluationReleaseGateRequest, GetLlmEvaluationReleaseGateRunRequest, GetLlmEvaluationReportRequest, GetLlmEvaluationScheduleRequest, GetLlmEvaluationScorecardRequest, GetLogStreamRequest, GetModelStatusesRequest, GetModelStatusesResponse, GetNotificationRequest, GetOperationRequest, GetPlatformInfoResponse, GetPlatformMappingRequest, GetProjectElementStatRequest, GetProjectRoleRequest, GetProjectStatRequest, GetRemoteOperationContainerLogsRequest, GetRemoteOperationContainerLogsResponse, GetRemoteOperationContainerStatusRequest, GetServerRoleRequest, GetSessionEntityTypeRequest, GetSessionFeedbackRequest, GetSessionRequest, GetSessionReviewRequest, GetSessionStepRequest, GetSessionsStatisticsRequest, GetSessionsStatisticsResponse, GetSessionsStatisticsTimeSeriesRequest, GetSessionsStatisticsTimeSeriesResponse, GetSynonymsRequest, GetSynonymsResponse, GetUserPreferencesRequest, GetUserPreferencesResponse, GetUserProjectCountRequest, GetUserRequest, GetWarmTransferIntroOutcomeRequest, GloVeEnrichmentConfig, GlowTTS, GlowTTSTriton, GrpcWebEndpointError, HTTP_TIMEOUT_IN_S, HeardMessage, HeardReport, HeardTextPrecision, HiFiGan, HiFiGanTriton, Http, HttpRule, ImageFileResource, ImportAgentRequest, InferenceBackend, InitiationProtocol, InputAudioConfig, Intent, IntentAlgorithms, IntentBatch, IntentCategory, IntentClassified, IntentSorting, IntentTagRequest, IntentUpdate, IntentView, IntentsClient, InterruptTurnRequest, InterruptTurnResponse, KEYCLOAK_TOKEN_PROVIDER_CONFIG, KeyValuePair, KeycloakAuthenticationError, KeycloakTokenProvider, KeycloakTokenSession, KeycloakTransportError, LanguageModelPipelineId, LanguageModels, LatLng, ListAccountIdsOfAllSessionsRequest, ListAccountIdsResponse, ListAgentsOfUserResponse, ListAgentsRequest, ListAgentsResponse, ListAudioFilesRequest, ListAudioFilesResponse, ListCcaiProjectsRequest, ListCcaiProjectsResponse, ListContextsRequest, ListContextsResponse, ListCustomPhonemizerRequest, ListCustomPhonemizerResponse, ListDatastreamIdsOfAllSessionsRequest, ListDatastreamIdsResponse, ListEntitiesRequest, ListEntitiesResponse, ListEntityTypesRequest, ListEntityTypesResponse, ListIdentifiedUserIdsOfAllSessionsRequest, ListIdentifiedUserIdsResponse, ListInputContextsOfAllSessionsRequest, ListInputContextsResponse, ListIntentsRequest, ListIntentsResponse, ListLanguageCodesOfAllSessionsRequest, ListLanguageCodesResponse, ListLlmEvaluationAbExperimentsRequest, ListLlmEvaluationAbExperimentsResponse, ListLlmEvaluationAbRolloutDecisionsRequest, ListLlmEvaluationAbRolloutDecisionsResponse, ListLlmEvaluationAnnotationQueueItemsRequest, ListLlmEvaluationAnnotationQueueItemsResponse, ListLlmEvaluationDatasetsRequest, ListLlmEvaluationDatasetsResponse, ListLlmEvaluationEvaluatorsRequest, ListLlmEvaluationEvaluatorsResponse, ListLlmEvaluationExamplesRequest, ListLlmEvaluationExamplesResponse, ListLlmEvaluationExperimentsRequest, ListLlmEvaluationExperimentsResponse, ListLlmEvaluationFeedbackRequest, ListLlmEvaluationFeedbackResponse, ListLlmEvaluationOnlineConfigsRequest, ListLlmEvaluationOnlineConfigsResponse, ListLlmEvaluationOnlineResultsRequest, ListLlmEvaluationOnlineResultsResponse, ListLlmEvaluationReleaseGateRunsRequest, ListLlmEvaluationReleaseGateRunsResponse, ListLlmEvaluationReleaseGatesRequest, ListLlmEvaluationReleaseGatesResponse, ListLlmEvaluationReportsRequest, ListLlmEvaluationReportsResponse, ListLlmEvaluationSchedulesRequest, ListLlmEvaluationSchedulesResponse, ListLlmEvaluationScorecardsRequest, ListLlmEvaluationScorecardsResponse, ListLlmModelsRequest, ListLlmModelsResponse, ListLogStreamsRequest, ListLogStreamsResponse, ListLogsRequest, ListLogsResponse, ListMatchedEntityTypesOfAllSessionsRequest, ListMatchedEntityTypesResponse, ListMatchedIntentsOfAllSessionsRequest, ListMatchedIntentsResponse, ListNotificationsRequest, ListNotificationsResponse, ListOperationsRequest, ListOperationsResponse, ListOriginIdsOfAllSessionsRequest, ListOriginIdsResponse, ListOutputContextsOfAllSessionsRequest, ListOutputContextsResponse, ListParametersRequest, ListParametersResponse, ListPlatformsOfAllSessionsRequest, ListPlatformsResponse, ListProjectPermissionsRequest, ListProjectPermissionsResponse, ListProjectRolesRequest, ListProjectRolesResponse, ListProjectTechnicalUsersRequest, ListProjectTechnicalUsersResponse, ListPropertyIdsOfAllSessionsRequest, ListPropertyIdsResponse, ListRemoteOperationContainersRequest, ListRemoteOperationContainersResponse, ListResponseMessagesRequest, ListResponseMessagesResponse, ListS2sPipelinesRequest, ListS2sPipelinesResponse, ListS2tDomainsRequest, ListS2tDomainsResponse, ListS2tLanguageModelsRequest, ListS2tLanguageModelsResponse, ListS2tLanguagesRequest, ListS2tLanguagesResponse, ListS2tNormalizationPipelinesRequest, ListS2tNormalizationPipelinesResponse, ListS2tPipelinesRequest, ListS2tPipelinesResponse, ListServerPermissionsRequest, ListServerPermissionsResponse, ListServerRolesRequest, ListServerRolesResponse, ListSessionCommentsOfAllSessionsRequest, ListSessionCommentsRequest, ListSessionCommentsResponse, ListSessionEntityTypesRequest, ListSessionEntityTypesResponse, ListSessionFeedbackOfAllSessionsRequest, ListSessionFeedbackRequest, ListSessionFeedbackResponse, ListSessionLabelsOfAllSessionsRequest, ListSessionLabelsRequest, ListSessionLabelsResponse, ListSessionReviewsRequest, ListSessionReviewsResponse, ListSessionsRequest, ListSessionsResponse, ListT2sDomainsRequest, ListT2sDomainsResponse, ListT2sLanguagesRequest, ListT2sLanguagesResponse, ListT2sNormalizationPipelinesRequest, ListT2sNormalizationPipelinesResponse, ListT2sPipelinesRequest, ListT2sPipelinesResponse, ListTagsOfAllSessionsRequest, ListTagsResponse, ListTrainingPhrasesRequest, ListTrainingPhrasesResponse, ListTrainingPhrasesofIntentsWithEnrichmentRequest, ListTrainingPhrasesofIntentsWithEnrichmentResponse, ListUserIdsOfAllSessionsRequest, ListUserIdsResponse, ListUserInfosResponse, ListUserPreferencesRequest, ListUserPreferencesResponse, ListUsersInProjectRequest, ListUsersInProjectResponse, ListUsersRequest, ListUsersResponse, LlmAgentNodeEvent, LlmAgentNodePhase, LlmAgentUsage, LlmBaseUrlUsage, LlmCacheStats, LlmCallFinishedEvent, LlmCallStartedEvent, LlmCcaiServiceUsage, LlmEnrichmentConfig, LlmErrorStat, LlmErrorStats, LlmEvaluationAbExperiment, LlmEvaluationAbExperimentFilter, LlmEvaluationAbExperimentStatus, LlmEvaluationAbOptimizeMetric, LlmEvaluationAbRolloutDecision, LlmEvaluationAbRolloutDecisionFilter, LlmEvaluationAbRolloutRecommendation, LlmEvaluationAbTrafficConfig, LlmEvaluationAbVariant, LlmEvaluationAbVariantResult, LlmEvaluationAnnotationQueueItem, LlmEvaluationAnnotationQueueItemFilter, LlmEvaluationAnnotationStatus, LlmEvaluationComparison, LlmEvaluationDataset, LlmEvaluationDatasetFilter, LlmEvaluationDatasetType, LlmEvaluationEvaluatorCategory, LlmEvaluationEvaluatorParameterSpec, LlmEvaluationEvaluatorRun, LlmEvaluationEvaluatorSpec, LlmEvaluationEvaluatorType, LlmEvaluationExample, LlmEvaluationExampleExtractionMode, LlmEvaluationExampleFilter, LlmEvaluationExperiment, LlmEvaluationExperimentFilter, LlmEvaluationExperimentKind, LlmEvaluationExperimentStatus, LlmEvaluationFeedback, LlmEvaluationFeedbackFilter, LlmEvaluationJudgeConfig, LlmEvaluationOnlineConfig, LlmEvaluationOnlineConfigFilter, LlmEvaluationOnlineResult, LlmEvaluationOnlineResultFilter, LlmEvaluationOnlineSessionFilter, LlmEvaluationPairwiseResult, LlmEvaluationProjectSettings, LlmEvaluationReleaseGate, LlmEvaluationReleaseGateCheck, LlmEvaluationReleaseGateFilter, LlmEvaluationReleaseGateRun, LlmEvaluationReleaseGateRunFilter, LlmEvaluationReleaseGateSafetyConfig, LlmEvaluationReleaseGateThresholds, LlmEvaluationReleaseGateVerdict, LlmEvaluationReport, LlmEvaluationReportFilter, LlmEvaluationSchedule, LlmEvaluationScheduleAction, LlmEvaluationScheduleFilter, LlmEvaluationScorecard, LlmEvaluationScorecardComponent, LlmEvaluationScorecardFilter, LlmEvaluationSimulationKind, LlmEvaluationSimulationPersona, LlmEvaluationTurnResult, LlmEvaluationsClient, LlmFinishReasonStat, LlmGenerateRequest, LlmGenerateResponse, LlmLatencyStats, LlmModel, LlmModelUsage, LlmProviderUsage, LlmReasoningEffortStat, LlmRetrievalMetadata, LlmRetrievedChunk, LlmSafetyAssessment, LlmSafetyCategoryStat, LlmSafetyFinding, LlmSafetyLocation, LlmSafetyStats, LlmTelemetry, LlmTelemetryReport, LlmTelemetryTimeSeriesBucket, LlmThinkingDeltaEvent, LlmThinkingMetadata, LlmTokenUsage, LlmTokenUsageUpdateEvent, LlmToolCallFinishedEvent, LlmToolCallMetadata, LlmToolCallStartedEvent, LlmToolUsage, LogEntry, LogSeverity, Logging, Logmnse, LogsClient, MAX_ERROR_BODY_CHARS, MAX_REFRESH_RETRY_EXPONENT, MIN_REFRESH_DELAY_IN_S, MIN_REFRESH_DELAY_SECONDS, Map$1 as Map, MbMelganTriton, Mel2Audio, MigrateAgentRequest, Mode, ModelStatus, NormalizeTextRequest, NormalizeTextResponse, Notification, NotificationFilter, NotificationFlaggedStatus, NotificationOrigin, NotificationReadStatus, NotificationType, NotificationVisibility, OpenaiLlmOptions, Operation, OperationFilter, OperationMetadata, OperationsClient, OptimizeRankingMatchRequest, OptimizeRankingMatchResponse, OriginalDetectIntentRequest, Parakeet, Pcm, PhonemizerId, PingRequest, PingResponse, PlatformMapping, PlaybackCut, PostProcessing, PostProcessingOptions, PostProcessors, Postprocessing, PrepareWarmTransferIntroRequest, PrepareWarmTransferIntroResponse, ProjectRole, ProjectRoleView, ProjectRolesClient, ProjectStatisticsClient, ProjectTechnicalUser, PromoteLlmEvaluationAnnotationQueueItemRequest, PromoteLlmEvaluationAnnotationQueueItemResponse, PtFiles, Pyannote, QueryInput, QueryParameters, QueryResult, Qwen3TtsBase, Qwen3TtsCustomVoice, REDACTED, REFRESH_RETRY_BASE_DELAY_IN_S, REFRESH_RETRY_BASE_DELAY_SECONDS, REFRESH_RETRY_MAX_DELAY_IN_S, REFRESH_RETRY_MAX_DELAY_SECONDS, REFRESH_SKEW_IN_S, REFRESH_SKEW_SECONDS, RagAddCrawlerResultsToDatasetsRequest, RagChunk, RagChunkMethod, RagComparisonOperator, RagCrawler, RagCrawlerAuth, RagCrawlerAuthenticationExecutionType, RagCrawlerBrowserConfig, RagCrawlerConcurrencyConfig, RagCrawlerConfig, RagCrawlerContentResult, RagCrawlerContentScope, RagCrawlerCookie, RagCrawlerCrawlStrategy, RagCrawlerDeepCrawlerConfig, RagCrawlerDensityPruning, RagCrawlerExecutionInfo, RagCrawlerFilters, RagCrawlerHtmlAuth, RagCrawlerHttpAuth, RagCrawlerIncrementalConfig, RagCrawlerMetaDataExtractor, RagCrawlerMetaDataExtractorType, RagCrawlerPruningThresholdType, RagCrawlerResult, RagCrawlerResultsConfig, RagCrawlerRetryConfig, RagCrawlerSeedUrlFilters, RagCrawlerSelectorType, RagCrawlerSources, RagCrawlerStatusFilter, RagCreateCrawlerRequest, RagCreateDatasetRequest, RagDataset, RagDatasetList, RagDatasetParsingStatus, RagDeleteCrawlerRequest, RagDeleteCrawlerResponse, RagDeleteCrawlerRunsRequest, RagDeleteCrawlerRunsResponse, RagDeleteCrawlersRequest, RagDeleteCrawlersResponse, RagDeleteDocumentsRequest, RagDeleteRequest, RagDocAgg, RagDocument, RagDocumentIdsRequest, RagDocumentList, RagDocumentStatus, RagDocumentType, RagDownloadDocumentRequest, RagFileChunk, RagFileMetadata, RagGetCrawlerAttachedDatasetsRequest, RagGetCrawlerAttachedDatasetsResponse, RagGetCrawlerRequest, RagGetCrawlerResultRequest, RagGetCrawlerResultsRequest, RagGetCrawlerResultsResponse, RagGetCrawlerRunLogsRequest, RagGetCrawlerRunLogsResponse, RagGetCrawlerRunRequest, RagGraphRagConfig, RagGraphRagMethod, RagListCrawlerRunsRequest, RagListCrawlerRunsResponse, RagListCrawlersRequest, RagListCrawlersResponse, RagListDatasetsRequest, RagListDocumentsRequest, RagLogic, RagMetadataCondition, RagMetadataConditions, RagParserConfig, RagPartialSuccess, RagRaptorConfig, RagRemoveCrawlerResultsFromDatasetsRequest, RagRetrievalRequest, RagRetrievalResponse, RagStartCrawlerRequest, RagStopCrawlerRequest, RagStopCrawlerResponse, RagUpdateCrawlerRequest, RagUpdateDatasetRequest, RagUpdateDocumentRequest, RagUploadDocumentRequest, RagVariantConfig, RagsClient, RankingMatchOptimizationConfig, ReannotateEntitiesOptions, ReasoningEffort, ReferencedChunk, ReindexAgentRequest, RemoteOperationContainer, RemoteOperationContainerLifecycleState, RemoteOperationContainerLogLine, RemoteOperationContainerStatus, RemoveUserFromProjectRequest, ReportFormat, ReportType, RequestConfig, ResourceView, RestoreAgentRequest, RotateProjectTechnicalUserPasswordRequest, RotateProjectTechnicalUserPasswordResponse, RunLlmEvaluationExperimentRequest, RunLlmEvaluationReleaseGateRequest, S2sPipeline, S2sPipelineId, S2sStreamRequest, S2sStreamResponse, S2tCloudProviderConfig, S2tCloudProviderConfigAmazon, S2tCloudProviderConfigDeepgram, S2tCloudProviderConfigGoogle, S2tCloudProviderConfigMicrosoft, S2tCloudServiceAmazon, S2tCloudServiceDeepgram, S2tCloudServiceGoogle, S2tCloudServiceMicrosoft, S2tDescription, S2tGetServiceInfoResponse, S2tInference, S2tLlmPostProcessing, S2tLlmPostProcessingInverseNormalizationOptions, S2tLlmPostProcessingNormalizationOptions, S2tLlmPostProcessingSubTaskOptions, S2tLlmPostProcessingSummarizationOptions, S2tLlmPostProcessingTranslationOptions, S2tNormalization, S2tPipelineId, S2tTranscription, ServerRole, ServerStatisticsClient, ServiceTier, Session, SessionEntityType, SessionFeedback, SessionFilter, SessionInfo, SessionReview, SessionReviewStep, SessionStep, SessionsClient, SessionsReportType, SetAgentStatusRequest, SetCallMediaControlResponse, SetControlStatusRequest, SetControlStatusResponse, SetNotificationsFlaggedStatusRequest, SetNotificationsReadStatusRequest, SetResourcesRequest, SetUserPreferencesRequest, SetUserPreferencesResponse, Silero, SimulateLlmEvaluationConversationsRequest, SingleInference, SipTrigger, SortingMode, Speech2TextClient, Speech2TextConfig, StartLlmEvaluationAbExperimentRequest, StatResponse, Status, StopLlmEvaluationAbExperimentRequest, StreamLogsRequest, StreamLogsResponse, StreamNotificationsRequest, StreamRemoteOperationContainerLogsRequest, StreamingDetectIntentRequest, StreamingDetectIntentResponse, StreamingLlmGenerateResponse, StreamingRecognitionResult, StreamingServer, StreamingSpeechRecognition, StreamingSynthesizeRequest, StreamingSynthesizeResponse, StringUpdate, SubmitLlmEvaluationFeedbackRequest, SymSpell, Synonym, SynthesizeRequest, SynthesizeResponse, T2SCustomLengthScales, T2SDescription, T2SGetServiceInfoResponse, T2SInference, T2SNormalization, T2sCloudProviderConfig, T2sCloudProviderConfigElevenLabs, T2sCloudProviderConfigGoogle, T2sCloudProviderConfigMicrosoft, T2sCloudServiceAmazon, T2sCloudServiceElevenLabs, T2sCloudServiceGoogle, T2sCloudServiceMicrosoft, T2sPipelineId, TOKEN_PROVIDER, Text2Audio, Text2Mel, Text2SpeechClient, Text2SpeechConfig, TextInput, ThesaurusEnrichmentConfig, TrainAgentRequest, TrainUserLanguageModelRequest, TrainingPhraseCleanerOptions, TrainingPhraseStatus, TranscribeFileRequest, TranscribeFileResponse, TranscribeRequestConfig, TranscribeStreamRequest, TranscribeStreamResponse, Transcription, TranscriptionAlternative, TranscriptionReturnOptions, TranscriptionType, TsdMethod, TurnControl, TurnControlAck, TurnControlAckStatus, TurnDetectionChatLlmOptions, TurnDetectionContextTurn, TurnDetectionConversationContext, TurnDetectionEndOfUtteranceLlmOptions, TurnDetectionHoldBand, TurnDetectionHoldBands, TurnDetectionOndewoDeFusionOptions, TurnDetectionOndewoDeOptions, TurnDetectionOptions, TurnDetectionPipecatSmartTurnOptions, TurnInterruptionReason, UpdateAgentRequest, UpdateCcaiProjectRequest, UpdateCcaiProjectResponse, UpdateContextRequest, UpdateCustomPhonemizerRequest, UpdateEntityRequest, UpdateEntityTypeRequest, UpdateIntentRequest, UpdateLlmEvaluationAbExperimentRequest, UpdateLlmEvaluationAnnotationQueueItemRequest, UpdateLlmEvaluationDatasetRequest, UpdateLlmEvaluationExampleRequest, UpdateLlmEvaluationExperimentRequest, UpdateLlmEvaluationFeedbackRequest, UpdateLlmEvaluationOnlineConfigRequest, UpdateLlmEvaluationProjectSettingsRequest, UpdateLlmEvaluationReleaseGateRequest, UpdateLlmEvaluationScheduleRequest, UpdateLlmEvaluationScorecardRequest, UpdateNotificationRequest, UpdateProjectRoleRequest, UpdateServerRoleRequest, UpdateSessionCommentsRequest, UpdateSessionEntityTypeRequest, UpdateSessionFeedbackRequest, UpdateSessionStepRequest, UpdateUserRequest, User, UserInProject, UserInfo, UsersClient, UtilitiesClient, UtteranceDetectionOptions, VadMethod, ValidateEmbeddedRegexRequest, ValidateEmbeddedRegexResponse, ValidateRegexRequest, ValidateRegexResponse, Verbosity, VideoFileResource, Vits, VitsTriton, VoiceActivityDetection, VoiceCloningRequest, VoiceSettings, WarmTransferAgentLexicon, WarmTransferAgentSettings, WarmTransferAgentTexts, WarmTransferIntroConfig, WarmTransferIntroDecidedBy, WarmTransferIntroDecision, WarmTransferIntroOutcome, WarmTransferIntroStage, WarmTransferIntroTextSource, WarmTransferOutcome, WarmTransferOutcomeNotice, WarmTransferOutcomeNoticeResponse, WarmTransferOutcomeNoticeStatus, Wav2Vec, Wav2VecTriton, WebhookClient, WebhookRequest, WebhookResponse, WespeakerTsd, Whisper, WhisperTriton, Wiener, Word2VecEnrichmentConfig, WordAlternative, WordDetail, WordNetAugEnrichmentConfig, XLNetAugEnrichmentConfig, acquireKeycloakTokenSession, authHttpInterceptor, backoffDelayInS, buildBearerValue, buildGrpcWebHost, keycloakSessionRegistryKey, provideOndewoCsiAuth, redactSecret, resolveBearerValue, resolveToken };
+export { AUTHORIZATION_HEADER, AcousticModels, AddAudioFilesRequest, AddAudioFilesResponse, AddDataToUserLanguageModelRequest, AddLlmEvaluationExampleRequest, AddLlmEvaluationExamplesRequest, AddLlmEvaluationExamplesResponse, AddNotificationsRequest, AddNotificationsResponse, AddSessionCommentRequest, AddSessionFeedbackRequest, AddSessionLabelsRequest, AddSessionStepFeedbackRequest, AddTrainingPhrasesFromCSVRequest, AddTrainingPhrasesRequest, AddTrainingPhrasesResponse, AddUserToProjectRequest, Agent, AgentOfUserWithOwner, AgentSorting, AgentStatus, AgentView, AgentWithOwner, AgentsClient, AiServicesClient, AltSentence, AltTrainingPhrase, Apodization, ApplyLlmEvaluationAbRolloutRequest, AudioEncoding, AudioFileResource, AudioFileResourceType, AudioFormat, AuthGrpcInterceptor, BEARER_PREFIX, BROWSER_UNSUPPORTED_TLS_FIELDS, BackgroundWorkPolicy, BatchCreateEntitiesRequest, BatchCreateParametersRequest, BatchCreateResponseMessagesRequest, BatchCreateTrainingPhrasesRequest, BatchDeleteEntitiesRequest, BatchDeleteEntitiesResponse, BatchDeleteEntityTypesRequest, BatchDeleteIntentsRequest, BatchDeleteParametersRequest, BatchDeleteParametersResponse, BatchDeleteResponseMessagesRequest, BatchDeleteResponseMessagesResponse, BatchDeleteTrainingPhrasesRequest, BatchDeleteTrainingPhrasesResponse, BatchEntitiesResponse, BatchGetEntitiesRequest, BatchGetParametersRequest, BatchGetResponseMessagesRequest, BatchGetTrainingPhrasesRequest, BatchParametersStatusResponse, BatchResponseMessagesStatusResponse, BatchSynthesizeRequest, BatchSynthesizeResponse, BatchTrainingPhrasesStatusResponse, BatchUpdateEntitiesRequest, BatchUpdateEntityTypesRequest, BatchUpdateEntityTypesResponse, BatchUpdateIntentsRequest, BatchUpdateIntentsResponse, BatchUpdateParametersRequest, BatchUpdateResponseMessagesRequest, BatchUpdateTrainingPhrasesRequest, BertAugEnrichmentConfig, BuildCacheRequest, CONSOLE_KEYCLOAK_LOGGER, Caching, CaiLogCaptureState, CaiLogEntry, CaiLogExportFormat, CaiLogFilter, CaiLogFilterField, CaiLogSource, CaiLogStream, CaiLogStreamChannel, CaiLogStreamEndReason, CallMediaControlLevel, CallerDtmfRequest, CallerDtmfResponse, CancelLlmEvaluationExperimentRequest, CancelOperationRequest, CancelTurn, CcaiProject, CcaiProjectSorting, CcaiProjectStatus, CcaiProjectView, CcaiProjectsClient, CcaiService, CcaiServiceFilter, CcaiServiceList, CcaiServiceProvider, CcaiServiceType, CheckUpstreamHealthResponse, CkptFile, ClassifyIntentsRequest, ClassifyIntentsResponse, CleanAllEntityTypesRequest, CleanAllEntityTypesResponse, CleanAllIntentsRequest, CleanAllIntentsResponse, CleanEntityTypeRequest, CleanEntityTypeResponse, CleanIntentRequest, CleanIntentResponse, Comment, CompareLlmEvaluationExperimentsRequest, ComparisonOperator, CompositeInference, Condition, ConditionType, Context, ContextFilter, ContextsClient, ControlMessage, ControlMessageServiceMethod, ControlMessageServiceName, ControlMessageServiceParameters, ControlStatus, ControlStreamRequest, ControlStreamResponse, ConversationsClient, CreateAgentRequest, CreateCcaiProjectRequest, CreateCcaiProjectResponse, CreateContextRequest, CreateCustomPhonemizerRequest, CreateEntityRequest, CreateEntityTypeRequest, CreateIntentRequest, CreateLlmEvaluationAbExperimentRequest, CreateLlmEvaluationDatasetRequest, CreateLlmEvaluationExamplesFromSessionRequest, CreateLlmEvaluationExamplesFromSessionResponse, CreateLlmEvaluationOnlineConfigRequest, CreateLlmEvaluationReleaseGateRequest, CreateLlmEvaluationReportRequest, CreateLlmEvaluationScheduleRequest, CreateLlmEvaluationScorecardRequest, CreateProjectRoleRequest, CreateProjectTechnicalUserRequest, CreateProjectTechnicalUserResponse, CreateServerRoleRequest, CreateSessionEntityTypeRequest, CreateSessionRequest, CreateSessionReviewRequest, CreateSessionStepRequest, CreateUserLanguageModelRequest, CreateUserRequest, CustomHttpPattern, CustomPhonemizerProto, CustomPlatformInfo, DEFAULT_KEYCLOAK_TIMINGS, DataEnrichmentConfig, Decoding, DefaultProjectRole, DefaultServerRole, DeleteAgentRequest, DeleteAllContextsRequest, DeleteAllUserPreferencesRequest, DeleteAudioFilesRequest, DeleteAudioFilesResponse, DeleteCcaiProjectRequest, DeleteCcaiProjectResponse, DeleteContextRequest, DeleteEntityRequest, DeleteEntityStatus, DeleteEntityTypeRequest, DeleteIntentRequest, DeleteLlmEvaluationAbExperimentRequest, DeleteLlmEvaluationDatasetRequest, DeleteLlmEvaluationExampleRequest, DeleteLlmEvaluationExperimentRequest, DeleteLlmEvaluationFeedbackRequest, DeleteLlmEvaluationOnlineConfigRequest, DeleteLlmEvaluationReleaseGateRequest, DeleteLlmEvaluationReportRequest, DeleteLlmEvaluationScheduleRequest, DeleteLlmEvaluationScorecardRequest, DeleteLogsRequest, DeleteLogsResponse, DeleteNotificationsRequest, DeleteOperationRequest, DeleteProjectRoleRequest, DeleteProjectTechnicalUserRequest, DeleteResourcesRequest, DeleteServerRoleRequest, DeleteSessionCommentsRequest, DeleteSessionEntityTypeRequest, DeleteSessionFeedbackRequest, DeleteSessionLabelsRequest, DeleteSessionRequest, DeleteSessionStepRequest, DeleteUserLanguageModelRequest, DeleteUserPreferencesRequest, DeleteUserPreferencesResponse, DeleteUserRequest, DetectIntentRequest, DetectIntentResponse, DetectedIntent, DiscardDraft, DocumentFileResource, EntityDetected, EntityEnrichmentConfig, EntityStatus, EntityType, EntityTypeBatch, EntityTypeCategory, EntityTypeFuzzyNerConfig, EntityTypeSorting, EntityTypeUpdate, EntityTypeView, EntityTypesClient, EntityValueSorting, EventInput, ExportAgentRequest, ExportAgentResponse, ExportBenchmarkAgentRequest, ExportBenchmarkAgentResponse, ExportLogsRequest, ExportLogsResponse, ExportResourcesRequest, ExportResourcesResponse, ExtractEntitiesFuzzyRequest, ExtractEntitiesRequest, ExtractEntitiesResponse, FeedbackAuthorType, FeedbackBreakdownBucket, FeedbackFilter, FeedbackRating, FeedbackScope, FeedbackStatistics, FeedbackTimeGranularity, FeedbackTimeSeriesBucket, FileResource, FullTextSearchRequest, FullTextSearchResponseEntity, FullTextSearchResponseEntitySynonym, FullTextSearchResponseEntityType, FullTextSearchResponseIntent, FullTextSearchResponseIntentContextIn, FullTextSearchResponseIntentContextOut, FullTextSearchResponseIntentParameters, FullTextSearchResponseIntentResponse, FullTextSearchResponseIntentTags, FullTextSearchResponseIntentUsersays, GLOBAL_KEYCLOAK_SCHEDULER, GPT2EnrichmentConfig, GRPC_AGENTS_CLIENT_SETTINGS, GRPC_AI_SERVICES_CLIENT_SETTINGS, GRPC_CCAI_PROJECTS_CLIENT_SETTINGS, GRPC_CONTEXTS_CLIENT_SETTINGS, GRPC_CONVERSATIONS_CLIENT_SETTINGS, GRPC_ENTITY_TYPES_CLIENT_SETTINGS, GRPC_INTENTS_CLIENT_SETTINGS, GRPC_LLM_EVALUATIONS_CLIENT_SETTINGS, GRPC_LOGS_CLIENT_SETTINGS, GRPC_OPERATIONS_CLIENT_SETTINGS, GRPC_PROJECT_ROLES_CLIENT_SETTINGS, GRPC_PROJECT_STATISTICS_CLIENT_SETTINGS, GRPC_RAGS_CLIENT_SETTINGS, GRPC_SERVER_STATISTICS_CLIENT_SETTINGS, GRPC_SESSIONS_CLIENT_SETTINGS, GRPC_SPEECH2_TEXT_CLIENT_SETTINGS, GRPC_TEXT2_SPEECH_CLIENT_SETTINGS, GRPC_USERS_CLIENT_SETTINGS, GRPC_UTILITIES_CLIENT_SETTINGS, GRPC_WEBHOOK_CLIENT_SETTINGS, GenerateResponsesRequest, GenerateResponsesResponse, GenerateUserSaysRequest, GenerateUserSaysResponse, GetAgentRequest, GetAgentStatisticsRequest, GetAgentStatisticsResponse, GetAllIntentTagsRequest, GetAlternativeSentencesRequest, GetAlternativeSentencesResponse, GetAlternativeTrainingPhrasesRequest, GetAlternativeTrainingPhrasesResponse, GetAudioFileOfSessionRequest, GetAudioFilesRequest, GetAudioFilesResponse, GetCcaiProjectRequest, GetCcaiServiceRequest, GetContextRequest, GetEntityRequest, GetEntityTypeCountRequest, GetEntityTypeRequest, GetFeedbackStatisticsRequest, GetFeedbackStatisticsResponse, GetFeedbackStatisticsTimeSeriesRequest, GetFeedbackStatisticsTimeSeriesResponse, GetIntentCountRequest, GetIntentRequest, GetIntentTagsRequest, GetIntentTagsResponse, GetLatestSessionReviewRequest, GetLlmEvaluationAbExperimentRequest, GetLlmEvaluationAbExperimentResultsRequest, GetLlmEvaluationAbExperimentResultsResponse, GetLlmEvaluationAbRolloutDecisionRequest, GetLlmEvaluationAbRolloutRecommendationRequest, GetLlmEvaluationAnnotationQueueItemRequest, GetLlmEvaluationDatasetRequest, GetLlmEvaluationExampleRequest, GetLlmEvaluationExperimentRequest, GetLlmEvaluationOnlineConfigRequest, GetLlmEvaluationOnlineResultRequest, GetLlmEvaluationProjectSettingsRequest, GetLlmEvaluationReleaseGateRequest, GetLlmEvaluationReleaseGateRunRequest, GetLlmEvaluationReportRequest, GetLlmEvaluationScheduleRequest, GetLlmEvaluationScorecardRequest, GetLogStreamRequest, GetModelStatusesRequest, GetModelStatusesResponse, GetNotificationRequest, GetOperationRequest, GetPlatformInfoResponse, GetPlatformMappingRequest, GetProjectElementStatRequest, GetProjectRoleRequest, GetProjectStatRequest, GetRemoteOperationContainerLogsRequest, GetRemoteOperationContainerLogsResponse, GetRemoteOperationContainerStatusRequest, GetServerRoleRequest, GetSessionEntityTypeRequest, GetSessionFeedbackRequest, GetSessionRequest, GetSessionReviewRequest, GetSessionStepRequest, GetSessionsStatisticsRequest, GetSessionsStatisticsResponse, GetSessionsStatisticsTimeSeriesRequest, GetSessionsStatisticsTimeSeriesResponse, GetSynonymsRequest, GetSynonymsResponse, GetUserPreferencesRequest, GetUserPreferencesResponse, GetUserProjectCountRequest, GetUserRequest, GetWarmTransferIntroOutcomeRequest, GloVeEnrichmentConfig, GlowTTS, GlowTTSTriton, GrpcWebEndpointError, HTTP_TIMEOUT_IN_S, HeardMessage, HeardReport, HeardTextPrecision, HiFiGan, HiFiGanTriton, Http, HttpRule, ImageFileResource, ImportAgentRequest, InferenceBackend, InitiationProtocol, InputAudioConfig, Intent, IntentAlgorithms, IntentBatch, IntentCategory, IntentClassified, IntentSorting, IntentTagRequest, IntentUpdate, IntentView, IntentsClient, InterruptTurnRequest, InterruptTurnResponse, KEYCLOAK_TOKEN_PROVIDER_CONFIG, KeyValuePair, KeycloakAuthenticationError, KeycloakTokenProvider, KeycloakTokenSession, KeycloakTransportError, LanguageModelPipelineId, LanguageModels, LatLng, ListAccountIdsOfAllSessionsRequest, ListAccountIdsResponse, ListAgentsOfUserResponse, ListAgentsRequest, ListAgentsResponse, ListAudioFilesRequest, ListAudioFilesResponse, ListCcaiProjectsRequest, ListCcaiProjectsResponse, ListContextsRequest, ListContextsResponse, ListCustomPhonemizerRequest, ListCustomPhonemizerResponse, ListDatastreamIdsOfAllSessionsRequest, ListDatastreamIdsResponse, ListEntitiesRequest, ListEntitiesResponse, ListEntityTypesRequest, ListEntityTypesResponse, ListIdentifiedUserIdsOfAllSessionsRequest, ListIdentifiedUserIdsResponse, ListInputContextsOfAllSessionsRequest, ListInputContextsResponse, ListIntentsRequest, ListIntentsResponse, ListLanguageCodesOfAllSessionsRequest, ListLanguageCodesResponse, ListLlmEvaluationAbExperimentsRequest, ListLlmEvaluationAbExperimentsResponse, ListLlmEvaluationAbRolloutDecisionsRequest, ListLlmEvaluationAbRolloutDecisionsResponse, ListLlmEvaluationAnnotationQueueItemsRequest, ListLlmEvaluationAnnotationQueueItemsResponse, ListLlmEvaluationDatasetsRequest, ListLlmEvaluationDatasetsResponse, ListLlmEvaluationEvaluatorsRequest, ListLlmEvaluationEvaluatorsResponse, ListLlmEvaluationExamplesRequest, ListLlmEvaluationExamplesResponse, ListLlmEvaluationExperimentsRequest, ListLlmEvaluationExperimentsResponse, ListLlmEvaluationFeedbackRequest, ListLlmEvaluationFeedbackResponse, ListLlmEvaluationOnlineConfigsRequest, ListLlmEvaluationOnlineConfigsResponse, ListLlmEvaluationOnlineResultsRequest, ListLlmEvaluationOnlineResultsResponse, ListLlmEvaluationReleaseGateRunsRequest, ListLlmEvaluationReleaseGateRunsResponse, ListLlmEvaluationReleaseGatesRequest, ListLlmEvaluationReleaseGatesResponse, ListLlmEvaluationReportsRequest, ListLlmEvaluationReportsResponse, ListLlmEvaluationSchedulesRequest, ListLlmEvaluationSchedulesResponse, ListLlmEvaluationScorecardsRequest, ListLlmEvaluationScorecardsResponse, ListLlmModelsRequest, ListLlmModelsResponse, ListLogStreamsRequest, ListLogStreamsResponse, ListLogsRequest, ListLogsResponse, ListMatchedEntityTypesOfAllSessionsRequest, ListMatchedEntityTypesResponse, ListMatchedIntentsOfAllSessionsRequest, ListMatchedIntentsResponse, ListNotificationsRequest, ListNotificationsResponse, ListOperationsRequest, ListOperationsResponse, ListOriginIdsOfAllSessionsRequest, ListOriginIdsResponse, ListOutputContextsOfAllSessionsRequest, ListOutputContextsResponse, ListParametersRequest, ListParametersResponse, ListPlatformsOfAllSessionsRequest, ListPlatformsResponse, ListProjectPermissionsRequest, ListProjectPermissionsResponse, ListProjectRolesRequest, ListProjectRolesResponse, ListProjectTechnicalUsersRequest, ListProjectTechnicalUsersResponse, ListPropertyIdsOfAllSessionsRequest, ListPropertyIdsResponse, ListRemoteOperationContainersRequest, ListRemoteOperationContainersResponse, ListResponseMessagesRequest, ListResponseMessagesResponse, ListS2sPipelinesRequest, ListS2sPipelinesResponse, ListS2tDomainsRequest, ListS2tDomainsResponse, ListS2tLanguageModelsRequest, ListS2tLanguageModelsResponse, ListS2tLanguagesRequest, ListS2tLanguagesResponse, ListS2tNormalizationPipelinesRequest, ListS2tNormalizationPipelinesResponse, ListS2tPipelinesRequest, ListS2tPipelinesResponse, ListServerPermissionsRequest, ListServerPermissionsResponse, ListServerRolesRequest, ListServerRolesResponse, ListSessionCommentsOfAllSessionsRequest, ListSessionCommentsRequest, ListSessionCommentsResponse, ListSessionEntityTypesRequest, ListSessionEntityTypesResponse, ListSessionFeedbackOfAllSessionsRequest, ListSessionFeedbackRequest, ListSessionFeedbackResponse, ListSessionLabelsOfAllSessionsRequest, ListSessionLabelsRequest, ListSessionLabelsResponse, ListSessionReviewsRequest, ListSessionReviewsResponse, ListSessionsRequest, ListSessionsResponse, ListT2sDomainsRequest, ListT2sDomainsResponse, ListT2sLanguagesRequest, ListT2sLanguagesResponse, ListT2sNormalizationPipelinesRequest, ListT2sNormalizationPipelinesResponse, ListT2sPipelinesRequest, ListT2sPipelinesResponse, ListTagsOfAllSessionsRequest, ListTagsResponse, ListTrainingPhrasesRequest, ListTrainingPhrasesResponse, ListTrainingPhrasesofIntentsWithEnrichmentRequest, ListTrainingPhrasesofIntentsWithEnrichmentResponse, ListUserIdsOfAllSessionsRequest, ListUserIdsResponse, ListUserInfosResponse, ListUserPreferencesRequest, ListUserPreferencesResponse, ListUsersInProjectRequest, ListUsersInProjectResponse, ListUsersRequest, ListUsersResponse, LlmAgentNodeEvent, LlmAgentNodePhase, LlmAgentUsage, LlmBaseUrlUsage, LlmCacheStats, LlmCallFinishedEvent, LlmCallStartedEvent, LlmCcaiServiceUsage, LlmEnrichmentConfig, LlmErrorStat, LlmErrorStats, LlmEvaluationAbExperiment, LlmEvaluationAbExperimentFilter, LlmEvaluationAbExperimentStatus, LlmEvaluationAbOptimizeMetric, LlmEvaluationAbRolloutDecision, LlmEvaluationAbRolloutDecisionFilter, LlmEvaluationAbRolloutRecommendation, LlmEvaluationAbTrafficConfig, LlmEvaluationAbVariant, LlmEvaluationAbVariantResult, LlmEvaluationAnnotationQueueItem, LlmEvaluationAnnotationQueueItemFilter, LlmEvaluationAnnotationStatus, LlmEvaluationComparison, LlmEvaluationDataset, LlmEvaluationDatasetFilter, LlmEvaluationDatasetType, LlmEvaluationEvaluatorCategory, LlmEvaluationEvaluatorParameterSpec, LlmEvaluationEvaluatorRun, LlmEvaluationEvaluatorSpec, LlmEvaluationEvaluatorType, LlmEvaluationExample, LlmEvaluationExampleExtractionMode, LlmEvaluationExampleFilter, LlmEvaluationExperiment, LlmEvaluationExperimentFilter, LlmEvaluationExperimentKind, LlmEvaluationExperimentStatus, LlmEvaluationFeedback, LlmEvaluationFeedbackFilter, LlmEvaluationJudgeConfig, LlmEvaluationOnlineConfig, LlmEvaluationOnlineConfigFilter, LlmEvaluationOnlineResult, LlmEvaluationOnlineResultFilter, LlmEvaluationOnlineSessionFilter, LlmEvaluationPairwiseResult, LlmEvaluationProjectSettings, LlmEvaluationReleaseGate, LlmEvaluationReleaseGateCheck, LlmEvaluationReleaseGateFilter, LlmEvaluationReleaseGateRun, LlmEvaluationReleaseGateRunFilter, LlmEvaluationReleaseGateSafetyConfig, LlmEvaluationReleaseGateThresholds, LlmEvaluationReleaseGateVerdict, LlmEvaluationReport, LlmEvaluationReportFilter, LlmEvaluationSchedule, LlmEvaluationScheduleAction, LlmEvaluationScheduleFilter, LlmEvaluationScorecard, LlmEvaluationScorecardComponent, LlmEvaluationScorecardFilter, LlmEvaluationSimulationKind, LlmEvaluationSimulationPersona, LlmEvaluationTurnResult, LlmEvaluationsClient, LlmFinishReasonStat, LlmGenerateRequest, LlmGenerateResponse, LlmLatencyStats, LlmModel, LlmModelUsage, LlmProviderUsage, LlmReasoningEffortStat, LlmRetrievalMetadata, LlmRetrievedChunk, LlmSafetyAssessment, LlmSafetyCategoryStat, LlmSafetyFinding, LlmSafetyLocation, LlmSafetyStats, LlmTelemetry, LlmTelemetryReport, LlmTelemetryTimeSeriesBucket, LlmThinkingDeltaEvent, LlmThinkingMetadata, LlmTokenUsage, LlmTokenUsageUpdateEvent, LlmToolCallFinishedEvent, LlmToolCallMetadata, LlmToolCallStartedEvent, LlmToolUsage, LogEntry, LogSeverity, Logging, Logmnse, LogsClient, MAX_ERROR_BODY_CHARS, MAX_REFRESH_RETRY_EXPONENT, MIN_REFRESH_DELAY_IN_S, MIN_REFRESH_DELAY_SECONDS, Map$1 as Map, MbMelganTriton, Mel2Audio, MigrateAgentRequest, Mode, ModelStatus, NemotronStreaming, NormalizeTextRequest, NormalizeTextResponse, Notification, NotificationFilter, NotificationFlaggedStatus, NotificationOrigin, NotificationReadStatus, NotificationType, NotificationVisibility, OpenaiLlmOptions, Operation, OperationFilter, OperationMetadata, OperationsClient, OptimizeRankingMatchRequest, OptimizeRankingMatchResponse, OriginalDetectIntentRequest, Parakeet, Pcm, PhonemizerId, PingRequest, PingResponse, PlatformMapping, PlaybackCut, PostProcessing, PostProcessingOptions, PostProcessors, Postprocessing, PrepareWarmTransferIntroRequest, PrepareWarmTransferIntroResponse, ProcessingMetrics, ProcessingStep, ProjectRole, ProjectRoleView, ProjectRolesClient, ProjectStatisticsClient, ProjectTechnicalUser, PromoteLlmEvaluationAnnotationQueueItemRequest, PromoteLlmEvaluationAnnotationQueueItemResponse, PtFiles, Pyannote, QueryInput, QueryParameters, QueryResult, Qwen3TtsBase, Qwen3TtsCustomVoice, REDACTED, REFRESH_RETRY_BASE_DELAY_IN_S, REFRESH_RETRY_BASE_DELAY_SECONDS, REFRESH_RETRY_MAX_DELAY_IN_S, REFRESH_RETRY_MAX_DELAY_SECONDS, REFRESH_SKEW_IN_S, REFRESH_SKEW_SECONDS, RagAddCrawlerResultsToDatasetsRequest, RagChunk, RagChunkMethod, RagComparisonOperator, RagCrawler, RagCrawlerAuth, RagCrawlerAuthenticationExecutionType, RagCrawlerBrowserConfig, RagCrawlerConcurrencyConfig, RagCrawlerConfig, RagCrawlerContentResult, RagCrawlerContentScope, RagCrawlerCookie, RagCrawlerCrawlStrategy, RagCrawlerDeepCrawlerConfig, RagCrawlerDensityPruning, RagCrawlerExecutionInfo, RagCrawlerFilters, RagCrawlerHtmlAuth, RagCrawlerHttpAuth, RagCrawlerIncrementalConfig, RagCrawlerMetaDataExtractor, RagCrawlerMetaDataExtractorType, RagCrawlerPruningThresholdType, RagCrawlerResult, RagCrawlerResultsConfig, RagCrawlerRetryConfig, RagCrawlerSeedUrlFilters, RagCrawlerSelectorType, RagCrawlerSources, RagCrawlerStatusFilter, RagCreateCrawlerRequest, RagCreateDatasetRequest, RagDataset, RagDatasetList, RagDatasetParsingStatus, RagDeleteCrawlerRequest, RagDeleteCrawlerResponse, RagDeleteCrawlerRunsRequest, RagDeleteCrawlerRunsResponse, RagDeleteCrawlersRequest, RagDeleteCrawlersResponse, RagDeleteDocumentsRequest, RagDeleteRequest, RagDocAgg, RagDocument, RagDocumentIdsRequest, RagDocumentList, RagDocumentStatus, RagDocumentType, RagDownloadDocumentRequest, RagFileChunk, RagFileMetadata, RagGetCrawlerAttachedDatasetsRequest, RagGetCrawlerAttachedDatasetsResponse, RagGetCrawlerRequest, RagGetCrawlerResultRequest, RagGetCrawlerResultsRequest, RagGetCrawlerResultsResponse, RagGetCrawlerRunLogsRequest, RagGetCrawlerRunLogsResponse, RagGetCrawlerRunRequest, RagGraphRagConfig, RagGraphRagMethod, RagListCrawlerRunsRequest, RagListCrawlerRunsResponse, RagListCrawlersRequest, RagListCrawlersResponse, RagListDatasetsRequest, RagListDocumentsRequest, RagLogic, RagMetadataCondition, RagMetadataConditions, RagParserConfig, RagPartialSuccess, RagRaptorConfig, RagRemoveCrawlerResultsFromDatasetsRequest, RagRetrievalRequest, RagRetrievalResponse, RagStartCrawlerRequest, RagStopCrawlerRequest, RagStopCrawlerResponse, RagUpdateCrawlerRequest, RagUpdateDatasetRequest, RagUpdateDocumentRequest, RagUploadDocumentRequest, RagVariantConfig, RagsClient, RankingMatchOptimizationConfig, ReannotateEntitiesOptions, ReasoningEffort, ReferencedChunk, ReindexAgentRequest, RemoteOperationContainer, RemoteOperationContainerLifecycleState, RemoteOperationContainerLogLine, RemoteOperationContainerStatus, RemoveUserFromProjectRequest, ReportFormat, ReportType, RequestConfig, ResourceView, RestoreAgentRequest, RotateProjectTechnicalUserPasswordRequest, RotateProjectTechnicalUserPasswordResponse, RunLlmEvaluationExperimentRequest, RunLlmEvaluationReleaseGateRequest, S2sPipeline, S2sPipelineId, S2sStreamRequest, S2sStreamResponse, S2tCloudProviderConfig, S2tCloudProviderConfigAmazon, S2tCloudProviderConfigDeepgram, S2tCloudProviderConfigGoogle, S2tCloudProviderConfigMicrosoft, S2tCloudServiceAmazon, S2tCloudServiceDeepgram, S2tCloudServiceGoogle, S2tCloudServiceMicrosoft, S2tDescription, S2tGetServiceInfoResponse, S2tInference, S2tLlmPostProcessing, S2tLlmPostProcessingInverseNormalizationOptions, S2tLlmPostProcessingNormalizationOptions, S2tLlmPostProcessingSubTaskOptions, S2tLlmPostProcessingSummarizationOptions, S2tLlmPostProcessingTranslationOptions, S2tNormalization, S2tPipelineId, S2tTranscription, ServerRole, ServerStatisticsClient, ServiceTier, Session, SessionEntityType, SessionFeedback, SessionFilter, SessionInfo, SessionReview, SessionReviewStep, SessionStep, SessionStepInterruption, SessionStepInterruptionPhase, SessionsClient, SessionsReportType, SetAgentStatusRequest, SetCallMediaControlResponse, SetControlStatusRequest, SetControlStatusResponse, SetNotificationsFlaggedStatusRequest, SetNotificationsReadStatusRequest, SetResourcesRequest, SetUserPreferencesRequest, SetUserPreferencesResponse, Silero, SimulateLlmEvaluationConversationsRequest, SingleInference, SipTrigger, SortingMode, Speech2TextClient, Speech2TextConfig, StartLlmEvaluationAbExperimentRequest, StatResponse, Status, StopLlmEvaluationAbExperimentRequest, StreamLogsRequest, StreamLogsResponse, StreamNotificationsRequest, StreamRemoteOperationContainerLogsRequest, StreamingDetectIntentRequest, StreamingDetectIntentResponse, StreamingLlmGenerateResponse, StreamingRecognitionResult, StreamingServer, StreamingSpeechRecognition, StreamingSynthesizeRequest, StreamingSynthesizeResponse, StringUpdate, SubmitLlmEvaluationFeedbackRequest, SymSpell, Synonym, SynthesizeRequest, SynthesizeResponse, T2SCustomLengthScales, T2SDescription, T2SGetServiceInfoResponse, T2SInference, T2SNormalization, T2sCloudProviderConfig, T2sCloudProviderConfigElevenLabs, T2sCloudProviderConfigGoogle, T2sCloudProviderConfigMicrosoft, T2sCloudServiceAmazon, T2sCloudServiceElevenLabs, T2sCloudServiceGoogle, T2sCloudServiceMicrosoft, T2sPipelineId, TOKEN_PROVIDER, Text2Audio, Text2Mel, Text2SpeechClient, Text2SpeechConfig, TextInput, ThesaurusEnrichmentConfig, TrainAgentRequest, TrainUserLanguageModelRequest, TrainingPhraseCleanerOptions, TrainingPhraseStatus, TranscribeFileRequest, TranscribeFileResponse, TranscribeRequestConfig, TranscribeStreamRequest, TranscribeStreamResponse, Transcription, TranscriptionAlternative, TranscriptionReturnOptions, TranscriptionType, TsdMethod, TurnControl, TurnControlAck, TurnControlAckStatus, TurnDecision, TurnDetectionChatLlmOptions, TurnDetectionContextTurn, TurnDetectionConversationContext, TurnDetectionEndOfUtteranceLlmOptions, TurnDetectionHoldBand, TurnDetectionHoldBands, TurnDetectionOndewoDeFusionOptions, TurnDetectionOndewoDeOptions, TurnDetectionOptions, TurnDetectionPipecatSmartTurnOptions, TurnInterruptionReason, UpdateAgentRequest, UpdateCcaiProjectRequest, UpdateCcaiProjectResponse, UpdateContextRequest, UpdateCustomPhonemizerRequest, UpdateEntityRequest, UpdateEntityTypeRequest, UpdateIntentRequest, UpdateLlmEvaluationAbExperimentRequest, UpdateLlmEvaluationAnnotationQueueItemRequest, UpdateLlmEvaluationDatasetRequest, UpdateLlmEvaluationExampleRequest, UpdateLlmEvaluationExperimentRequest, UpdateLlmEvaluationFeedbackRequest, UpdateLlmEvaluationOnlineConfigRequest, UpdateLlmEvaluationProjectSettingsRequest, UpdateLlmEvaluationReleaseGateRequest, UpdateLlmEvaluationScheduleRequest, UpdateLlmEvaluationScorecardRequest, UpdateNotificationRequest, UpdateProjectRoleRequest, UpdateServerRoleRequest, UpdateSessionCommentsRequest, UpdateSessionEntityTypeRequest, UpdateSessionFeedbackRequest, UpdateSessionStepRequest, UpdateUserRequest, User, UserInProject, UserInfo, UsersClient, UtilitiesClient, UtteranceDetectionOptions, VadMethod, ValidateEmbeddedRegexRequest, ValidateEmbeddedRegexResponse, ValidateRegexRequest, ValidateRegexResponse, Verbosity, VideoFileResource, Vits, VitsTriton, VoiceActivityDetection, VoiceCloningRequest, VoiceSettings, WarmTransferAgentLexicon, WarmTransferAgentSettings, WarmTransferAgentTexts, WarmTransferIntroConfig, WarmTransferIntroDecidedBy, WarmTransferIntroDecision, WarmTransferIntroOutcome, WarmTransferIntroStage, WarmTransferIntroTextSource, WarmTransferOutcome, WarmTransferOutcomeNotice, WarmTransferOutcomeNoticeResponse, WarmTransferOutcomeNoticeStatus, Wav2Vec, Wav2VecTriton, WebhookClient, WebhookRequest, WebhookResponse, WespeakerTsd, Whisper, WhisperTriton, Wiener, Word2VecEnrichmentConfig, WordAlternative, WordDetail, WordNetAugEnrichmentConfig, WordTiming, XLNetAugEnrichmentConfig, acquireKeycloakTokenSession, authHttpInterceptor, backoffDelayInS, buildBearerValue, buildGrpcWebHost, keycloakSessionRegistryKey, provideOndewoCsiAuth, redactSecret, resolveBearerValue, resolveToken };
 
 //# sourceMappingURL=ondewo-csi-client-angular.mjs.map
